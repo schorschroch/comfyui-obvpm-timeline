@@ -1243,17 +1243,25 @@ class H3Timeline:
                                "the strip's upscale toggle; comes out on "
                                "the upscaling output for the Mute If gates.",
                 }),
+                "geiru_settings": ("STRING", {"default": ""}),
             },
         }
 
     @classmethod
-    def IS_CHANGED(cls, pin_state="", **_):
+    def IS_CHANGED(cls, pin_state="", sequence="", geiru_settings="", upscaling=False, **_):
         # Re-run when the pin selection OR the pinned file(s) change
         # (same clip name, new content after a re-save).
         state = cls._parse_pin_state(pin_state)
         if state is None:
             return ""
         sig = pin_state
+        if geiru_settings and not upscaling and state["role"] == "extend":
+            from . import nodes_geiru
+            config = nodes_geiru.settings(geiru_settings)
+            if config:
+                clips = nodes_geiru.candidates(_parse_sequence(sequence),
+                                               state["source"], config["reference"])
+                sig += nodes_geiru.fingerprint(clips)
         for key in ("source", "source2"):
             if not state.get(key):
                 continue
@@ -1491,7 +1499,7 @@ class H3Timeline:
                       else "17k+5 ladder"))
 
     def emit(self, sequence="", pin_state="", duration_seconds=8.0,
-             upscaling=False, **_):
+             upscaling=False, geiru_settings="", **_):
         # First, before anything is read: the floor this pack itself
         # needs (compat.py). A workflow's own Compatibility Check node
         # carries the full list; this speaks only when that node could
@@ -1555,6 +1563,15 @@ class H3Timeline:
                             state["mode"], mask_shape=shape,
                             sequence=sequence, part=state.get("part")),
             state.get("part"), state.get("cut"))
+        if (geiru_settings and not upscaling and state["role"] == "extend"
+                and len(specs) == 1 and specs[0].get("source_kind") == "clip"
+                and specs[0].get("mode") == "masked"):
+            from . import nodes_geiru
+            config = nodes_geiru.settings(geiru_settings)
+            if config:
+                clips = nodes_geiru.candidates(_parse_sequence(sequence),
+                                               state["source"], config["reference"])
+                nodes_geiru.attach(specs[0], clips, config)
         _LOG.info("obvpm.h3: timeline pins %s (%s, %s mode%s, window %s%s)",
                   state["source"], state["role"], state["mode"],
                   _shape_note(shape) if shaped else "",

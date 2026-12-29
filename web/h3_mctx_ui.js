@@ -1,6 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { specHandover } from "./h3_handover.js";
+import { geiruPanel } from "./h3_geiru.js";
 import { LiveClip, tlPlayerBar } from "./h3_player.js";
 // drop-resolution helpers shared with the loader drop handler -- same
 // trust rules for drops into the timeline strip (in-place when the
@@ -3959,7 +3960,12 @@ app.registerExtension({
             // leaves its input socket, invisible and still hit-tested
             // over the node's real pins. Anything genuinely wired is
             // skipped, so driving the mode from a graph still works.
-            dropWidgetSockets(node, ["pin_state", "sequence", "auto_add",
+            const geiruWidget = node.widgets?.find(w => w.name === "geiru_settings");
+            if (geiruWidget) {
+                geiruWidget.hidden = true;
+                (geiruWidget.options ??= {}).hidden = true;
+            }
+            dropWidgetSockets(node, ["pin_state", "sequence", "auto_add", "geiru_settings",
                                      "snap_cuts_to_grid", "upscaling"]);
             // Editing the keyword re-renders the clip row, so the restore
             // button's enabled look tracks it instead of going stale.
@@ -4998,8 +5004,9 @@ app.registerExtension({
                 () => String(widgetValue("preview_filename", "")
                              || "obvpm_h3_preview"),
                 progress);
+            const geiru = geiruPanel(node, geiruWidget, tlNoteEdit);
             container.append(videoWrap, header, progress.el, timelineWrap,
-                             cutRow, infoRow, nextRunRow);
+                             cutRow, infoRow, nextRunRow, geiru.panel);
             videoWrap.append(...vids);
 
             const widget = node.addDOMWidget("mctx_timeline", "div",
@@ -8448,6 +8455,7 @@ app.registerExtension({
                 highlight(playIdx);
                 // ruler + link geometry depend on freshly laid-out blocks
                 lastEntries = entries;
+                geiru.update(entries, upscaleMode() ? null : pinState());
                 // a pin whose clip left the sequence is stale: clear it
                 // directly (setPinState would recurse into refresh)
                 const pst2 = pinState();

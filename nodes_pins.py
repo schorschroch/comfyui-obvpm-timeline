@@ -355,6 +355,9 @@ def _prepare_pins(pin_specs, snap_window_down_to_available, ctx=None):
         kind = spec.get("source_kind")
         if kind == "clip":
             pin = _prepare_clip_pin(i, spec, snap_window_down_to_available)
+            # Keep the temporary Keystone tensor out of the saved pin recipe.
+            if "geiru" in pin["spec"]:
+                pin["geiru"] = pin["spec"].pop("geiru")
         elif kind == "clip_pixels":
             pin = _prepare_pixel_pin(i, spec, snap_window_down_to_available,
                                      ctx)
