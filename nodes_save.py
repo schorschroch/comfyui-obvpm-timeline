@@ -904,6 +904,8 @@ class H3SaveVideoWithMCtx:
             "audio_phase": "%.6f" % phase,
             "audio_synced": "1",
         }
+        if samples.get("obvpm_geiru"):
+            meta["obvpm_geiru"] = samples["obvpm_geiru"]
         sidecar = mctx.write_sidecar(
             mctx.sidecar_path(video_path), video_lat, audio_lat, meta,
             blobs=sidecar_blobs)
@@ -1080,6 +1082,8 @@ class H3SaveMCtxForVideo:
             # so it is not marked synced -- the preview corrects it
             "audio_phase": "%.6f" % _pins_phase(pins, raw_frames),
         }
+        if samples.get("obvpm_geiru"):
+            meta["obvpm_geiru"] = samples["obvpm_geiru"]
         sidecar = mctx.write_sidecar(
             mctx.sidecar_path(path), video_lat, audio_lat, meta,
             blobs=_workflow_blobs(prompt, extra_pnginfo))

@@ -458,6 +458,8 @@ class H3JointRender:
             "overlap_frames": "0",
             "overlap_tail_frames": "0",
         }
+        if samples.get("obvpm_geiru"):
+            meta["obvpm_geiru"] = samples["obvpm_geiru"]
         sidecar = mctx.write_sidecar(mctx.sidecar_path(video_path), video, audio,
                                      meta, blobs=blobs)
         nodes_save._save_conditioning(video_path, conditioning, self_id, True)

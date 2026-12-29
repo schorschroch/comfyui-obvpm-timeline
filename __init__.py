@@ -15,6 +15,7 @@ from .nodes_assemble import H3Assemble, H3Timeline
 from .nodes_budget import H3VramHeadroom
 from .nodes_encode import H3MCtxFromFrames
 from .nodes_live import H3LivePreview
+from .nodes_geiru_upscale import H3TimelineGeiruUpscale
 from .nodes_geiru import H3TimelineGeiruProtection, H3TimelineGeiruRestore
 from .nodes_joint import (H3ContextWindows, H3JointAudioMask,
                           H3JointConditioning, H3JointLatent)
@@ -60,6 +61,7 @@ NODE_CLASS_MAPPINGS = {
     "H3Timeline": H3Timeline,
     "H3ResultPreview": H3ResultPreview,
     "H3LivePreview": H3LivePreview,
+    "H3TimelineGeiruUpscale": H3TimelineGeiruUpscale,
     "H3TimelineGeiruProtection": H3TimelineGeiruProtection,
     "H3TimelineGeiruRestore": H3TimelineGeiruRestore,
 }
@@ -84,6 +86,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "H3Timeline": "H3 MCtx Timeline",
     "H3ResultPreview": "H3 MCtx Result Preview",
     "H3LivePreview": "H3 Live Preview",
+    "H3TimelineGeiruUpscale": "H3 Timeline Geiru Upscale",
     "H3TimelineGeiruProtection": "H3 Timeline Geiru Protection",
     "H3TimelineGeiruRestore": "H3 Timeline Geiru Restore",
 }

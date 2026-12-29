@@ -1,4 +1,4 @@
-# Geiru protection for Timeline Extend
+# Geiru protection for Timeline joins
 
 Open [Geiru v001](../workflows/h3_obvpm_timeline_geiru_v001.json) after restarting ComfyUI and reloading the browser. It uses the same dependencies as 007A, plus [Geiru Context Suite](https://github.com/roycho87/geiru_context_suite) for protected runs. The integration uses internal adapter functions tested with version 1.1.56.
 
@@ -9,11 +9,42 @@ Open [Geiru v001](../workflows/h3_obvpm_timeline_geiru_v001.json) after restarti
 
 Custom exposes Keystone Attention (10 by default, 1 disables it), Context Noise (0 to 1), linear/ease/ethanfel fades, head chunks (0 for auto) and optional attention blocks (blank uses lighting blocks). Settings travel with the workflow. Removing a manually chosen reference requires selecting another clip or Auto.
 
-Only masked Extend from a native take uses protection. Generation, pixel fallback, Prepend, Bridge, Loop and joint upscale keep their existing behavior. An enabled protected extension requires the adapter and a matching reference resolution.
+## Scope and timing
+
+Workflows without a scope setting keep **Extend only**. Select **All masked joins** for the v002 behavior. The wiring stays the same. Generate, pixel fallback, guide-only arrivals and joint upscale bypass protection. A protected join needs native takes, the adapter and a matching reference resolution.
+
+- **Prepend** uses the destination by default. A temporary reference at the back keeps the beginning free for generation. The sampler removes the extra token before decode.
+- **Bridge** protects the departure and reverses the noise fade on the arrival. **Loop** uses this same path from the last clip to the first. Only fully locked samples are restored. The Timeline controls the soft arrival region.
+- **Capstone** in Custom uses the last single-frame latent inside the reference take, excluding hidden tail context. It adds a rear reference for Extend and Bridge, and replaces the temporary rear Keystone for Prepend. Choose a take with at least two single-frame positions.
+- **Front Late Lock** shows the original departure for the specified number of sampling steps before showing Keystone. **Back Late Lock** delays the rear reference. Zero starts immediately. Keep delays below the number of sampling steps or the reference will never appear.
+
+Geiru Default leaves Capstone off and both delays at zero. Select Original to disable protection.
 
 ## Wiring
 
 The Timeline sends a temporary reference with the pin. Apply Pins separates it from the serialized recipe. H3 Timeline Geiru Protection takes the applied latent, resolved pins and generation model, and sends both outputs to the sampler group. H3 Timeline Geiru Restore takes the same pins and the group's denoised output before **both** decode and save. This step restores held video samples even when the sampler returns its x0 callback result. Keep both nodes in the generation group.
+
+## Advanced Timeline wiring (v003)
+
+Connect the fifth Timeline output `geiru` to both Geiru Protection and Geiru Upscale. Expose the generation sampler's first output as `sampled` and connect it to Geiru Restore alongside the denoised output. This preserves partial Director previews. Route the original joint result through the lazy `original` input on Geiru Upscale, supplying the spatially upscaled latent, joint and clip models, conditioning, engine, seed and refinement amount to the other inputs.
+
+### Clip settings
+
+New native takes store a versioned Geiru record in the .mctx.safetensors header. Pick a take in the Geiru panel and press **Load Geiru** to restore its panel settings. Check the reference if you have moved clips. The record excludes Director commands. Model selection and the upscale LoRA widgets stay under workflow control. Older takes remain usable without a record.
+
+### Upscale
+
+* **OBVPM Joint** keeps the original sampling path and is the default.
+* **Joint + Geiru** keeps shared seams and supports loops. It adds a temporary rear reference for each protected window. The joint has no held head for front protection, attention or context noise.
+* **Geiru Clip Upscale** redraws each clip with its prompt and context, then rejoins video and audio. For wraparound loops or cuts off the latent grid use Joint + Geiru.
+
+**From clips** uses saved settings and falls back to the panel for older clips. If a recorded reference is missing from the segment, the first take in that segment is used. **Override** applies the panel to the whole segment. **Off** disables protection. Set an optional LoRA on Geiru Upscale. With 10 steps and refinement 0.3 the redraw covers steps 8–10. Choose `all` or a range such as `8-10` that overlaps the redraw.
+
+### Long generation
+
+Clear all pins, choose Generate and set a duration longer than one window. Start with **Hybrid Windows**, 124 frames per window, 39 frames overlap and switch step 6 for an eight-step sampler. Keep the seed fixed.
+
+For manual review choose **Window Director** and a unique run name. Use **Start / Re-roll** to preview and **Approve & next** to advance. To resume, use the same name and generation settings and click **Refresh**. Select a thumbnail before **Replace** or **Rewind**. Rewind discards later windows. Finish with **Blend all**. Use these buttons instead of the regular Run button in Director mode. Return to Standard before using pins.
 
 ## Local checks
 

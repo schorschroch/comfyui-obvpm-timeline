@@ -994,8 +994,8 @@ class H3Timeline:
 
     CATEGORY = "obvpm/h3"
     FUNCTION = "emit"
-    RETURN_TYPES = (wt.PINSPECS, "INT", "STRING", "BOOLEAN")
-    RETURN_NAMES = ("pin_specs", "length", "sequence", "upscaling")
+    RETURN_TYPES = (wt.PINSPECS, "INT", "STRING", "BOOLEAN", "OBVPM_GEIRU")
+    RETURN_NAMES = ("pin_specs", "length", "sequence", "upscaling", "geiru")
     OUTPUT_TOOLTIPS = (
         "Pin spec for the clip pinned in the timeline widget (extend/"
         "prepend); empty when nothing is pinned. Wire to H3MCtxApplyPins "
@@ -1015,6 +1015,7 @@ class H3Timeline:
         "(the generation branch muted when this is true, the refine "
         "branch when it is false, through a Not node) so one switch "
         "decides and the branches cannot disagree.",
+        "Timeline Geiru options for generation, windows and upscale.",
     )
     DESCRIPTION = (
         "Timeline editor for composed clips: seam-aware blocks, "
@@ -1255,13 +1256,11 @@ class H3Timeline:
         if state is None:
             return ""
         sig = pin_state
-        if geiru_settings and not upscaling and state["role"] == "extend":
+        if geiru_settings and not upscaling:
             from . import nodes_geiru
-            config = nodes_geiru.settings(geiru_settings)
-            if config:
-                clips = nodes_geiru.candidates(_parse_sequence(sequence),
-                                               state["source"], config["reference"])
-                sig += nodes_geiru.fingerprint(clips)
+            selected = nodes_geiru.selection(geiru_settings, state, _parse_sequence(sequence))
+            if selected:
+                sig += nodes_geiru.fingerprint(selected[0])
         for key in ("source", "source2"):
             if not state.get(key):
                 continue
@@ -1498,6 +1497,17 @@ class H3Timeline:
                       "shared AV grid, audio-exact" if masks
                       else "17k+5 ladder"))
 
+    @staticmethod
+    def _attach_geiru(specs, state, sequence, raw, upscaling):
+        if (not raw or upscaling or not specs or
+                any(s.get("source_kind") != "clip" or s.get("mode") not in ("masked", "both")
+                    for s in specs)):
+            return
+        from . import nodes_geiru
+        selected = nodes_geiru.selection(raw, state, _parse_sequence(sequence))
+        if selected:
+            nodes_geiru.attach(specs[0], *selected)
+
     def emit(self, sequence="", pin_state="", duration_seconds=8.0,
              upscaling=False, geiru_settings="", **_):
         # First, before anything is read: the floor this pack itself
@@ -1515,7 +1525,7 @@ class H3Timeline:
         _LOG.info("obvpm.h3: timeline run: %s; length %s",
                   "upscale and render" if upscaling else "generate", phrase)
         if state is None:
-            return ([], length, sequence, upscaling)
+            return ([], length, sequence, upscaling, geiru_settings or "{}")
         # The soft hold applies to the ARRIVING side only: the
         # departing side of a bridge is a masked extend, which is
         # already seamless and has nothing to gain from being loosened.
@@ -1556,29 +1566,22 @@ class H3Timeline:
                       state["source2"], arrive,
                       _shape_note(shape) if shaped else "",
                       state["window"])
-            return (specs, length, sequence, upscaling)
+            self._attach_geiru(specs, state, sequence, geiru_settings, upscaling)
+            return (specs, length, sequence, upscaling, geiru_settings or "{}")
         specs = _stamp_part(
             self._specs_for(state["source"], state["role"],
                             state["window"], state.get("cut"),
                             state["mode"], mask_shape=shape,
                             sequence=sequence, part=state.get("part")),
             state.get("part"), state.get("cut"))
-        if (geiru_settings and not upscaling and state["role"] == "extend"
-                and len(specs) == 1 and specs[0].get("source_kind") == "clip"
-                and specs[0].get("mode") == "masked"):
-            from . import nodes_geiru
-            config = nodes_geiru.settings(geiru_settings)
-            if config:
-                clips = nodes_geiru.candidates(_parse_sequence(sequence),
-                                               state["source"], config["reference"])
-                nodes_geiru.attach(specs[0], clips, config)
+        self._attach_geiru(specs, state, sequence, geiru_settings, upscaling)
         _LOG.info("obvpm.h3: timeline pins %s (%s, %s mode%s, window %s%s)",
                   state["source"], state["role"], state["mode"],
                   _shape_note(shape) if shaped else "",
                   state["window"],
                   "" if state.get("cut") is None
                   else ", from the cut at frame %d" % state["cut"])
-        return (specs, length, sequence, upscaling)
+        return (specs, length, sequence, upscaling, geiru_settings or "{}")
 
 
 class H3Assemble:

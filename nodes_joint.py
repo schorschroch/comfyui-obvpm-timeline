@@ -1713,7 +1713,12 @@ class H3WindowHandler:
                                "steps %d..%d ticks %d..%d", sigma, k + 1, len(windows),
                                s, e, ta, tb)
                     before = _vram_probe(x_in.device, reset=True)
-                    outs = calc_cond_batch(model, sub_conds, sub_x, timestep, model_options)
+                    options = model_options
+                    if model_options.get("obvpm_geiru_joint"):
+                        opts = dict(model_options.get("transformer_options", {}),
+                                    obvpm_geiru_owner=owner)
+                        options = dict(model_options, transformer_options=opts)
+                    outs = calc_cond_batch(model, sub_conds, sub_x, timestep, options)
                     stats = _vram_stats(x_in.device, before)
                     took = time.time() - t0
                     _LOG.debug("obvpm.h3 context windows: window %d/%d done in %.0fs%s",

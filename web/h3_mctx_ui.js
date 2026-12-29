@@ -5004,7 +5004,7 @@ app.registerExtension({
                 () => String(widgetValue("preview_filename", "")
                              || "obvpm_h3_preview"),
                 progress);
-            const geiru = geiruPanel(node, geiruWidget, tlNoteEdit);
+            const geiru = geiruPanel(node, geiruWidget, tlNoteEdit, api, () => app.queuePrompt(0, 1));
             container.append(videoWrap, header, progress.el, timelineWrap,
                              cutRow, infoRow, nextRunRow, geiru.panel);
             videoWrap.append(...vids);
@@ -8455,7 +8455,8 @@ app.registerExtension({
                 highlight(playIdx);
                 // ruler + link geometry depend on freshly laid-out blocks
                 lastEntries = entries;
-                geiru.update(entries, upscaleMode() ? null : pinState());
+                const geiruPin = upscaleMode() ? null : pinState();
+                geiru.update(entries, geiruPin, impliesLoop(geiruPin, entries), upscaleMode());
                 // a pin whose clip left the sequence is stale: clear it
                 // directly (setPinState would recurse into refresh)
                 const pst2 = pinState();
@@ -9254,6 +9255,7 @@ app.registerExtension({
                 clearInterval(durPoll);
                 rulerRO.disconnect();
                 themeMO.disconnect();
+                geiru.dispose();
                 TL_REGISTRY.delete(node.id);
                 TL_SPACE.delete(node);
                 window.removeEventListener("wheel", onTimelineWheel,
