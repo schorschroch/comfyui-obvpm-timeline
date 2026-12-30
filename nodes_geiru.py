@@ -280,7 +280,13 @@ class H3TimelineGeiruProtection(io.ComfyNode):
                     raise ValueError("Hybrid Windows and Window Director require Generate. Clear the Timeline pins.")
                 model = long_model(model, latent, geiru)
             mode = windows if not pins else ("Protected join" if config else "Unprotected join")
-            latent = dict(latent, obvpm_geiru=recipe(geiru, mode, config))
+            note = recipe(geiru, mode, config)
+            if len(pins) == 2 and json.loads(geiru).get("cut_check") == "On":
+                from .continuity import bridge_check, notify
+                report = bridge_check(pins)
+                notify(report)
+                note = json.dumps(dict(json.loads(note), bridge_check=report))
+            latent = dict(latent, obvpm_geiru=note)
         if not config:
             return io.NodeOutput(model, latent)
         if latent.get("geiru_protection") or latent.get("clown_keyframe_slots"):

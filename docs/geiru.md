@@ -46,6 +46,14 @@ Clear all pins, choose Generate and set a duration longer than one window. Start
 
 For manual review choose **Window Director** and a unique run name. Use **Start / Re-roll** to preview and **Approve & next** to advance. To resume, use the same name and generation settings and click **Refresh**. Select a thumbnail before **Replace** or **Rewind**. Rewind discards later windows. Finish with **Blend all**. Use these buttons instead of the regular Run button in Director mode. Return to Standard before using pins.
 
+## Continuity checks (v004)
+
+Enable **Cut check** in the Geiru panel for Standard generation. The check works with Original too. A Bridge compares the last single-frame latent of the departure window with the first of the destination before sampling. The panel warns at RMS distance 0.65 or higher. This is a heuristic calibrated on the boat clips. A warning does not block generation.
+
+For Bridge and Extend the save node checks delivered frames after trimming. It compares successive RGB frames at 96 × 64 and flags mean absolute changes of at least 20 on a 0–255 scale and at least four times the clip median. The timestamp is the first changed frame relative to the delivered clip. Flashes and fast motion can trigger false positives. A gradual transition can pass undetected. The sidecar header stores the measurements under `obvpm_continuity`.
+
+Use normal Run for one take. To repeat automatically, select **Max retries** (1–5 additional takes) and click **Run with retries**. Keep the workflow open and connected. This uses the v004 graph with a single generation save node and a fixed SeedNode driving RandomNoise. The series snapshots the generation settings, submits the save branch, and increments the seed by one after each flagged take. Every take is saved separately. The original seed widget stays unchanged. Stop retries cancels future submissions only. Errors, a missing report, or a take without a detected cut stop the series. Review the saved take before adding it.
+
 ## Local checks
 
 Run Python unittest discovery from the pack directory with the ComfyUI Python environment. The installed-suite test uses small CPU tensors and a test model. The panel test uses Node.js and jsdom. The existing wheel test needs linkedom.

@@ -904,8 +904,14 @@ class H3SaveVideoWithMCtx:
             "audio_phase": "%.6f" % phase,
             "audio_synced": "1",
         }
+        report = None
         if samples.get("obvpm_geiru"):
             meta["obvpm_geiru"] = samples["obvpm_geiru"]
+            from .continuity import review, notify
+            import json as report_json
+            report = review(images, pins, samples["obvpm_geiru"], fr.FPS)
+            if report:
+                meta["obvpm_continuity"] = report_json.dumps(report)
         sidecar = mctx.write_sidecar(
             mctx.sidecar_path(video_path), video_lat, audio_lat, meta,
             blobs=sidecar_blobs)
@@ -918,6 +924,8 @@ class H3SaveVideoWithMCtx:
                   relation or "root",
                   (" <- %s..." % parent_id[:12]) if parent_id else "",
                   (" (+%d frame overlap)" % head) if overlap else "")
+        if report:
+            notify(dict(report, clip=os.path.basename(video_path)))
         return (video_path,)
 
     @staticmethod

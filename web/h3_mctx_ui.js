@@ -5004,7 +5004,7 @@ app.registerExtension({
                 () => String(widgetValue("preview_filename", "")
                              || "obvpm_h3_preview"),
                 progress);
-            const geiru = geiruPanel(node, geiruWidget, tlNoteEdit, api, () => app.queuePrompt(0, 1));
+            const geiru = geiruPanel(node, geiruWidget, tlNoteEdit, api, () => app.queuePrompt(0, 1), () => app.graphToPrompt());
             container.append(videoWrap, header, progress.el, timelineWrap,
                              cutRow, infoRow, nextRunRow, geiru.panel);
             videoWrap.append(...vids);
@@ -10740,11 +10740,13 @@ function buildResultPreview(node) {
             // screen, holding the clips it was opened with
             rpCloseSeamDialog(false);
         }
-        updateActionBtns(); // owns btnRow visibility too
         video.style.display = "none";
         // the result arrives while the run is still finishing: the live
         // picture has served its purpose the moment there is a take
         liveClear();
+        // The result may arrive before execution_success. Clear liveOn first:
+        // stopClock no longer refreshes the buttons once live mode has ended.
+        updateActionBtns();
         status.style.color = PAL.sub;
         status.textContent = "building preview…";
 

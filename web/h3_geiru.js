@@ -1,6 +1,7 @@
 // The timeline owns one serialized setting. Keep clip paths as values so
 // reordering or splitting the timeline never changes an explicit reference.
-export function geiruPanel(node, widget, noteEdit, api, queue) {
+import { continuityUI } from "./h3_continuity.js";
+export function geiruPanel(node, widget, noteEdit, api, queue, snapshot) {
     const panel = document.createElement("details");
     panel.style.cssText = "flex:none;background:#202632;border:1px solid #46546b;border-radius:6px;color:#dee8f4";
     const summary = document.createElement("summary");
@@ -80,6 +81,9 @@ export function geiruPanel(node, widget, noteEdit, api, queue) {
     option("switch", "Switch step", {min: 1, max: 200, step: 1}, "Finish with blended steps after this step.");
     option("run", "Run", {type: "text", maxLength: 64}, "Unique name for saved windows. Reuse it to resume.");
     option("target", "Selected", {min: 1, max: 9999, step: 1}, "Window to rewind to or replace.");
+    option("cut_check", "Cut check", ["Off", "On"], "Check Bridge endpoints and detect abrupt changes in Bridge and Extend.");
+    option("retries", "Max retries", {min:0,max:5,step:1}, "Additional takes only with Run with retries. Standard Run checks once.");
+    const continuity = continuityUI(node, api, snapshot, panel, fields);
     let clips = [], operation = "", records = new Map(), busy = false;
     const saved = document.createElement("select");
     saved.style.maxWidth = "200px";
@@ -183,7 +187,7 @@ export function geiruPanel(node, widget, noteEdit, api, queue) {
     function paint() {
         const cfg = {preset: "Original", reference: "", attention: 10, noise: 1, fade: "linear", chunks: 0, blocks: "",
                      scope: "Extend only", capstone: "Off", front: 0, back: 0,
-                     windows: "Standard", window: 124, overlap: 39, switch: 6, run: "", target: 1,
+                     cut_check: "Off", retries: 0, windows: "Standard", window: 124, overlap: 39, switch: 6, run: "", target: 1,
                      upscale: "OBVPM Joint", protection: "From clips"};
         try { Object.assign(cfg, JSON.parse(widget.value || "{}")); }
         catch { summary.textContent = "Geiru · Invalid settings"; return; }
@@ -214,6 +218,10 @@ export function geiruPanel(node, widget, noteEdit, api, queue) {
                 key === "protection" ? cfg.upscale === "OBVPM Joint" :
                 key === "windows" && upscale);
         }
+        const check = advanced && !long && !upscale && cfg.cut_check === "On";
+        fields.retries.parentElement.hidden = !check;
+        fields.cut_check.parentElement.hidden = !advanced || long || upscale;
+        continuity.update(check && ["Extend", "Bridge", "Loop"].includes(operation));
         restore.hidden = saved.hidden = records.size === 0;
         if (!director.hidden) void refreshDirector();
         const active = operation && (operation === "Extend" || cfg.scope === "All masked joins");
@@ -230,6 +238,7 @@ export function geiruPanel(node, widget, noteEdit, api, queue) {
         summary.style.color = enabled && missing ? "#ffb68f" : enabled && active ? "#79e5bf" : "#c8d4e5";
     }
     return {panel, dispose() {
+        continuity.dispose();
         api?.removeEventListener?.("geiru_window_director.status", onStatus);
     }, update(entries, pin, loop = false, upscaling = false) {
         const graph = node.graph?._nodes || [];
