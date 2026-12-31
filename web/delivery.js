@@ -7,7 +7,7 @@ export function outputURL(path) {
 }
 
 export function prepareDelivery(plan, run) {
-    if (![8,9].includes(plan.version)) return;
+    if (![8,9,10].includes(plan.version)) return;
     if (!modes.includes(plan.delivery)) throw Error("Ungültige P8-Ausgabe.");
     const upscale = plan.delivery === modes[0];
     run.delivery = {
@@ -32,7 +32,7 @@ export async function checkSources(api, lines) {
 }
 
 function prefix(run) {
-    return (run.delivery?.version === 9 ? "P9_" : "P8_") + run.id;
+    return "P" + (run.delivery?.version ?? 8) + "_" + run.id;
 }
 
 export function exportOptions(run, timeline) {

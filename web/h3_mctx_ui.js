@@ -5011,6 +5011,20 @@ app.registerExtension({
 
             const widget = node.addDOMWidget("mctx_timeline", "div",
                 container, { hideOnZoom: false });
+            node.readClipSettings = async (clip) => {
+                const side = sidecarValue(clip);
+                try {
+                    const prompt = await readSidecarBlob(side, "prompt");
+                    if (prompt) return {prompt};
+                    const workflow = await readSidecarBlob(side, "workflow");
+                    if (workflow) return {workflow};
+                } catch { /* Older clips may only have MP4 tags. */ }
+                const response = await api.fetchApi("/obvpm/h3/video_workflow", {
+                    method:"POST", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({path:clip})
+                });
+                return response.ok ? response.json() : {};
+            };
             widget.serialize = false;
             widget.options.serialize = false;
             tlPanWithMiddleButton(container);
