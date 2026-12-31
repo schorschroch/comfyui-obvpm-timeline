@@ -7,7 +7,11 @@ const uuid = () => crypto.randomUUID();
 
 export function prepareRun(graph, plan, resume) {
     validateGraph(graph);
-    if (resume && !resume.draft) return resume;
+    if (resume && !resume.draft) {
+        if (plan.version === 10 && resume.folder !== graph.output["761:1217"].inputs.value)
+            throw Error("Restore the run's project folder before continuing.");
+        return resume;
+    }
     let run;
     if (resume) {
         run = structuredClone(resume);

@@ -1,9 +1,10 @@
 import {app} from "../../scripts/app.js";
 import {api} from "../../scripts/api.js";
 import {defaults, parseScript, windows} from "./sequence.js";
-import {Runner} from "./runner.js";
+import {adoptTimeline, clipSettings, syncProposal, timelineLines} from "./manual.js";
+import {Runner,prepareRun} from "./runner.js";
 import {forkRun} from "./quality.js";
-import {modes,outputURL,unfinished} from "./delivery.js";
+import {modes,outputURL,unfinished,checkSources} from "./delivery.js";
 import {ServerRunner} from "./server.js";
 import {livePreview} from "./live.js";
 
@@ -121,7 +122,7 @@ function mount(node, panel = null) {
         '</style><main></main>';
     const main = root.querySelector("main");
     const live = livePreview(root,api);
-    const version = () => [7,8,9].includes(node.properties?.sequence_version) ? node.properties.sequence_version : 6;
+    const version = () => [7,8,9,10].includes(node.properties?.sequence_version) ? node.properties.sequence_version : 6;
     const key = () => "obvpm.p" + version() + ".latest." + node.id +
         (panel ? "." + node.graph?.id : "");
     let variants = [], preview = null;
@@ -152,11 +153,154 @@ function mount(node, panel = null) {
         save(value) { run = value; if (run.review) preview = null; persist(); },
         status(text, failed=false) { message = text; error = failed; draw(); },
         refresh() { persist(); draw(); },
-        timeline
+        timeline(state) {
+            if (version() === 10 && signature() !== expected && signature() !== state.lines.join("\n")) {
+                if (activeRunner().busy && !manualRequested) {
+                    manualRequested = true;
+                    if (activeRunner() === localRunner) localRunner.pause = true;
+                    else serverRunner.control("pause").catch(e=>view.status(e.message,true));
+                }
+                return;
+            }
+            timeline(state);
+        }
     };
     const localRunner = new Runner(api,view);
     const serverRunner = new ServerRunner(api,view);
-    const activeRunner = () => version() === 9 && plan.execution !== "Browser" ? serverRunner : localRunner;
+    const activeRunner = () => version() >= 9 && plan.execution !== "Browser" ? serverRunner : localRunner;
+
+    let syncing = false, importSettings = true, replacement, manualRequested = false;
+    const sequenceWidget = () => node.widgets.find(w=>w.name==="sequence");
+    const lines = () => timelineLines(sequenceWidget()?.value);
+    const signature = () => lines().join("\n");
+    const changed = () => version() === 10 && run && signature() !== run.lines.join("\n");
+    let observed = signature(), expected = observed;
+
+    function startRun(decision, prepare=false) {
+        if (version() === 10) {
+            if (syncing || changed()) throw Error("Timeline changed. Sync or restore it before continuing.");
+            if (!run && lines().length && plan.start === "New" &&
+                !confirm("Start a new sequence and clear this timeline? To adopt its clips, cancel and use Sync from Timeline.")) return;
+            expected = signature();
+            plan.manual = false;
+            persist();
+        }
+        return activeRunner().start(plan,run,decision,prepare);
+    }
+
+    async function enterManual() {
+        const runner = activeRunner();
+        if (runner.busy) {
+            manualRequested = true;
+            if (runner === serverRunner) {
+                try { await runner.control("pause"); }
+                catch (e) { manualRequested = false; throw e; }
+            }
+            else runner.pause = true;
+            message = "Pausing after the current job. Wait for Manual Mode before rendering.";
+        } else {
+            plan.manual = !plan.manual;
+            message = plan.manual ? "Manual Mode · Render normally and add the chosen take to the timeline." : "Ready";
+        }
+        persist(); draw();
+    }
+
+    async function syncTimeline() {
+        if (syncing || activeRunner().busy || run?.pending || run?.draft) return;
+        const before = signature(), previous = run;
+        const target = replacement;
+        syncing = true;
+        error = false;
+        message = "Checking clips and source continuity …";
+        draw();
+        try {
+            const graph = JSON.parse(JSON.stringify(await view.snapshot()));
+            const base = prepareRun(graph,plan,run);
+            if (previous && activeRunner() === serverRunner && !previous.unsubmitted) {
+                const state = await serverRunner.request("/"+previous.id);
+                if (state.busy || state.run.pending || state.run.lines.join("\n") !== previous.lines.join("\n"))
+                    throw Error("Server progress changed. Save your timeline and reconnect before syncing.");
+            }
+            const proposal = syncProposal(base,timelineLines(before),target);
+            const result = await adoptTimeline(plan,base,proposal,{
+                id:crypto.randomUUID().slice(0,8), importSettings,
+                checkSources:clips=>checkSources(api,clips),
+                verify:clip=>localRunner.verify(clip),
+                async readSettings(clip,meta) {
+                    const data = await node.readClipSettings(clip);
+                    return clipSettings(meta,data?.prompt,data?.workflow);
+                }
+            });
+            if (localRunner.disposed || node.graph !== app.graph || run !== previous || before !== signature())
+                throw Error("Timeline changed during validation. Sync again.");
+            const replacing = proposal.pos < base.done.length;
+            const report = result.report.map(r=>"Segment "+(r.index+1)+" · "+r.clip+" · "+r.verdict+
+                (importSettings ? " · Import: "+(Object.keys(r.settings).join(", ") || "no settings available") : "")).join("\n");
+            if (!confirm((replacing ? "Replace from segment "+(base.steps[proposal.pos].index+1)+
+                "? Later dependent takes will be detached." : "Adopt these timeline takes?")+"\n\n"+report+
+                "\n\n"+(previous ? "The previous run is kept as a variant. " : "")+"Rendering will not start automatically.")) {
+                message = "Sync cancelled. Timeline unchanged.";
+                return;
+            }
+            if (previous) variants.unshift({plan:{...structuredClone(plan),manual:false},run:previous});
+            else delete result.run.parent;
+            plan = result.plan;
+            plan.manual = false;
+            run = result.run;
+            preview = null;
+            replacement = undefined;
+            expanded = new Set([run.steps[run.done.length]?.index ?? run.steps.at(-1).index]);
+            persist();
+            timeline(run);
+            message = run.done.length === run.steps.length ?
+                (unfinished(run) ? "All segments adopted · Resume to export." : "Completed") :
+                "Synced · Next segment "+(run.steps[run.done.length].index+1);
+        } finally {
+            syncing = false;
+            draw();
+        }
+    }
+
+    function manualPanel(busy) {
+        const box = el(main,"section");
+        const row = el(box,"div");
+        const blocked = !!(syncing || run?.draft || run?.pending || busy);
+        button(row,plan.manual ? "Exit Manual Mode" : "Manual Mode",enterManual,
+            syncing || manualRequested || activeRunner().submitting || !!run?.draft || (!busy && !!run?.pending));
+        button(row,"Sync from Timeline",syncTimeline,blocked || !lines().length);
+        const label = el(row,"label","Import Settings ");
+        const check = el(label,"input");
+        check.type = "checkbox"; check.checked = importSettings; check.disabled = blocked;
+        check.onchange = ()=>{ importSettings = check.checked; };
+        if (plan.manual) el(box,"small","Render with ComfyUI, then add your preferred take in Result Preview.");
+        if (!run && lines().length) el(box,"small","To adopt clips from the first segment, select New and sync. Timeline uses existing clips as the source.");
+        if (changed()) {
+            const current = lines();
+            const oneMore = current.length === run.lines.length+1 && run.lines.every((c,i)=>c===current[i]);
+            if (oneMore && run.done.length) {
+                const pick = el(box,"select");
+                pick.add(new Option("Next active segment",""));
+                for (const [i] of run.done.entries()) pick.add(new Option("Replace Segment "+(run.steps[i].index+1),i));
+                pick.value = replacement ?? "";
+                pick.disabled = blocked;
+                pick.onchange = ()=>{replacement = pick.value === "" ? undefined : Number(pick.value); draw();};
+            }
+            try {
+                const {pos,clips} = syncProposal(run,current,replacement);
+                const n = run.steps[pos].index+1;
+                const action = pos < run.done.length ? "Replace Segment "+n : "Adopt as Segment "+n;
+                el(box,"small","Timeline changed · "+clips.length+" new take(s) · "+clips[0]);
+                button(box,action+(clips.length>1 ? " and following" : ""),syncTimeline,blocked);
+            } catch (e) { el(box,"small",e.message); }
+            button(box,"Restore Director Timeline",()=>{
+                if (confirm("Replace the current timeline with the saved Director clips? Files stay on disk.")) {
+                    timeline(run); replacement = undefined; draw();
+                }
+            },busy || syncing);
+        } else if (run && !run.pending && !run.draft) {
+            el(box,"small","Timeline in sync · "+run.done.length+" of "+run.steps.length+" segments");
+        }
+    }
 
     function timeline(state) {
         const tl = node.graph.getNodeById(1221);
@@ -167,6 +311,7 @@ function mount(node, panel = null) {
             mode:"masked",window:step.window}) : "{}";
         widget("geiru_settings").value = JSON.stringify(state.geiru);
         sequence.value = state.lines.join("\n");
+        observed = expected = signature();
         sequence.callback?.(sequence.value);
         node.graph.change();
     }
@@ -193,7 +338,7 @@ function mount(node, panel = null) {
             (state.pending && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(state.pending))))
             throw Error("Invalid Director progress data.");
         if (state?.delivery && version() < 8) throw Error("This run requires P8 or later.");
-        if (version() === 9 && next.execution !== "Browser") next.execution = "Server";
+        if (version() >= 9 && next.execution !== "Browser") next.execution = "Server";
         if (version() >= 7) {
             Object.assign(next,{version:version(),check:next.check ?? true,retries:next.retries ?? 2,
                 reviewEvery:next.reviewEvery ?? "0"});
@@ -207,6 +352,8 @@ function mount(node, panel = null) {
         preview = null;
         plan = next;
         run = state;
+        replacement = undefined;
+        expected = observed = signature();
         expanded = new Set([0]);
         message = !run ? "Ready" : run.review ? "Review the take for approval" :
             run.done.length === run.steps.length && unfinished(run) ? "Export pending · Select Resume" :
@@ -258,7 +405,7 @@ function mount(node, panel = null) {
         if (variants.length) {
             const choices = el(top,"select");
             for (const [i,v] of variants.entries())
-                choices.add(new Option((version() === 9 ? (v.plan.execution ?? "Server") + " · " : "") +
+                choices.add(new Option((version() >= 9 ? (v.plan.execution ?? "Server") + " · " : "") +
                     v.run.id + " · " + v.run.done.length + " clips",i));
             button(top,"Load variant",()=>{
                 const saved = variants[Number(choices.value)];
@@ -267,7 +414,7 @@ function mount(node, panel = null) {
                 if (!run && !confirm("Replace the current plan with this variant?")) return;
                 load(JSON.stringify({...saved,variants:other}),true);
                 timeline(run);
-                persist();
+                persist(); draw();
             },unavailable);
         }
         if (!run) return;
@@ -325,11 +472,11 @@ function mount(node, panel = null) {
                 if (["cut","missing"].includes(t.verdict) &&
                     !confirm("Accept this take despite a missing check or a possible cut?")) return;
                 preview = null;
-                return activeRunner().start(plan,run,index);
+                return startRun(index);
             },busy || pos !== run.done.length);
             button(actions,"New take (seed +1)",()=>{
                 preview = null;
-                return activeRunner().start(plan,run,"retry");
+                return startRun("retry");
             },busy);
         }
     }
@@ -367,12 +514,19 @@ function mount(node, panel = null) {
         const scroll = host.scrollTop;
         const runner = activeRunner();
         const remote = runner === serverRunner;
-        live.follow(version() === 9 && runner.busy ? run : null);
+        live.follow(version() >= 9 && runner.busy ? run : null);
         main.replaceChildren();
         const p7 = version() >= 7;
         el(main,"h2","SEQUENCE DIRECTOR   /   P" + version());
-        const busy = runner.busy;
-        if (version() === 9) executionMode(busy || !!run?.pending);
+        if (manualRequested && !runner.busy) {
+            manualRequested = false;
+            plan.manual = true;
+            persist();
+        }
+        const busy = runner.busy || syncing;
+        const conflict = !!changed();
+        if (version() === 10) manualPanel(busy);
+        if (version() >= 9) executionMode(busy || conflict || !!run?.pending);
         const locked = !!run && (run.done.length < run.steps.length || unfinished(run));
         if (remote) {
             const server = el(main,"section");
@@ -388,12 +542,12 @@ function mount(node, panel = null) {
                 for (const job of serverRunner.jobs) list.add(new Option(
                     (job.busy ? "● " : "") + job.id + " · " + job.done + "/" + job.total +
                     " · " + new Date(job.updated).toLocaleString(),job.id));
-                button(bar,"Connect",()=>serverRunner.connect(list.value),busy);
+                button(bar,"Connect",()=>serverRunner.connect(list.value),busy || conflict);
             }
             el(server,"small",runner.submitting ? "Submitting · Wait for server confirmation." :
                 busy && run ? "Server run " + run.id + " · You can close the browser." :
                 "Keep ComfyUI running. To reconnect, select Server runs → Connect.");
-        } else if (version() === 9) {
+        } else if (version() >= 9) {
             el(main,"small","Browser mode · Keep this workflow open in this tab until the run finishes.");
         }
         const tools = el(main,"div");
@@ -403,7 +557,8 @@ function mount(node, panel = null) {
             if (!confirm("Replace the current plan with the latest local save?")) return;
             load(saved,true);
             if (run && (p7 || run.done.length)) timeline(run);
-        },busy);
+            draw();
+        },busy || conflict);
         button(tools,"Save JSON",() => {
             const a = document.createElement("a");
             a.href = URL.createObjectURL(new Blob([JSON.stringify({plan,run,variants},null,2)],{type:"application/json"}));
@@ -416,7 +571,7 @@ function mount(node, panel = null) {
             if (p7 && !run.pending && !run.draft) variants.push({plan:structuredClone(plan),run});
             run = null; preview = null; message = "Ready"; error = false; persist(); draw();
         },busy);
-        if (p7) qualityPanel(busy);
+        if (p7) qualityPanel(busy || conflict);
         const fields = el(main,"fieldset");
         fields.disabled = busy || (!!run && !run.draft);
         const settings = el(fields,"section");
@@ -537,22 +692,22 @@ function mount(node, panel = null) {
         if (error) msg.style.color = "#ffb998";
         const buttons = el(footer,"div");
         button(buttons,run?.draft ? "▶ Render variant" : "▶ Render All",
-            ()=>runner.start(plan,run),busy || (!!run && !run.draft)).className = "primary";
+            ()=>startRun(),busy || conflict || !!plan.manual || (!!run && !run.draft)).className = "primary";
         if (remote && (!run || run.draft))
-            button(buttons,"Prepare only",()=>runner.start(plan,run,undefined,true),busy);
-        if (remote && run && !run.draft && runner.id !== run.id)
-            button(buttons,"Load server state",()=>runner.connect(run.id),busy);
-        else button(buttons,"Resume",()=>runner.start(plan,run),busy || !locked || run?.review || run?.draft);
+            button(buttons,"Prepare only",()=>startRun(undefined,true),busy || conflict || !!plan.manual);
+        if (remote && run && !run.draft && !run.unsubmitted && runner.id !== run.id)
+            button(buttons,"Load server state",()=>runner.connect(run.id),busy || conflict);
+        else button(buttons,version() === 10 ? "Resume from Timeline" : "Resume",()=>startRun(),busy || conflict || !locked || run?.review || run?.draft);
         button(buttons,"Pause",async()=>{
             if (remote) await runner.control("pause");
             else runner.pause=true;
             message="Pause after this segment"; draw();
-        },!busy || runner.submitting);
+        },!runner.busy || runner.submitting);
         button(buttons,"Stop",async()=>{
             message="Stop requested";draw();
             if (remote) await runner.control("stop");
             else await runner.stop();
-        },!busy || runner.submitting);
+        },!runner.busy || runner.submitting);
         host.scrollTop = scroll;
     }
     const configure = node.onConfigure;
@@ -564,9 +719,19 @@ function mount(node, panel = null) {
         }
         return result;
     };
+    // Timeline edits also arrive via Result Preview, undo and direct widget edits.
+    const watch = version() === 10 ? setInterval(()=>{
+        if (node.graph !== app.graph || observed === signature()) return;
+        observed = signature();
+        replacement = undefined;
+        if (changed() && activeRunner().busy && !activeRunner().submitting && !manualRequested)
+            enterManual().catch(e=>view.status(e.message,true));
+        draw();
+    },500) : null;
     const remove = node.onRemoved;
     node.onRemoved = function(...args) {
         localRunner.disposed = serverRunner.disposed = true;
+        clearInterval(watch);
         live.dispose();
         clearTimeout(serverRunner.timer);
         return remove?.apply(this,args);
@@ -584,7 +749,7 @@ app.registerExtension({
     name:"obvpm.p6.director",
     loadedGraphNode(node) {
         if (node.type !== "H3Timeline" || Number(node.id) !== 1221 ||
-            node.properties?.sequence_version !== 9 || !node.properties.director_plan) return;
+            ![9,10].includes(node.properties?.sequence_version) || !node.properties.director_plan) return;
         const container = node.widgets?.find(w => w.name === "mctx_timeline")?.element;
         if (!container || container.querySelector(".p9-director")) return;
         const panel = document.createElement("aside");
@@ -597,7 +762,7 @@ app.registerExtension({
             panel.hidden = !open;
             container.style.boxSizing = "border-box";
             container.style.paddingRight = open ? "47%" : "";
-            toggle.textContent = open ? "Hide P9 Director" : "Show P9 Director";
+            toggle.textContent = (open ? "Hide P" : "Show P") + node.properties.sequence_version + " Director";
             toggle.setAttribute("aria-expanded",String(open));
         };
         toggle.onclick = () => show(panel.hidden);

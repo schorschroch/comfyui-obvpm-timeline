@@ -71,7 +71,7 @@ export class ServerRunner {
         this.submitting = true;
         this.view.status("Serverlauf wird vorbereitet …");
         try {
-            if (current && !current.draft) {
+            if (current && !current.draft && !current.unsubmitted) {
                 if (this.id !== current.id || !this.updated) {
                     await this.connect(current.id);
                     return;
@@ -82,7 +82,8 @@ export class ServerRunner {
                 return;
             }
             const graph = JSON.parse(JSON.stringify(await this.view.snapshot()));
-            const run = prepareRun(graph,plan,current);
+            const run = prepareRun(graph,plan,current?.unsubmitted ? structuredClone(current) : current);
+            delete run.unsubmitted;
             const upscale = run.delivery.upscale ? await this.view.upscaleSnapshot() : null;
             if (upscale) upscaleJob(upscale,run,crypto.randomUUID());
             if (this.disposed) return;
