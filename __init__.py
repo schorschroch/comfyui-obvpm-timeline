@@ -41,6 +41,15 @@ except Exception:  # headless/test runs have no PromptServer; nodes still work
     logging.getLogger("obvpm.h3").info(
         "obvpm.h3: preview route not registered (no server)", exc_info=True)
 
+try:
+    from server import PromptServer
+except ImportError:
+    PromptServer = None
+
+if getattr(PromptServer, "instance", None) is not None:
+    from . import server_jobs
+    server_jobs.register(PromptServer.instance)
+
 NODE_CLASS_MAPPINGS = {
     "H3SaveVideoWithMCtx": H3SaveVideoWithMCtx,
     "H3TrimAndSaveVideoWithMCtx": H3TrimAndSaveVideoWithMCtx,
