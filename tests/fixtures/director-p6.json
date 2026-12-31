@@ -1,0 +1,137 @@
+{
+  "nodes": [
+    {
+      "id": 1216,
+      "type": "H3TrimAndSaveVideoWithMCtx",
+      "mode": 0,
+      "widgets_values": [
+        "H3OBVGEIRU/P6",
+        "D_9B",
+        19,
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "base_folder": "H3OBVGEIRU/P6",
+        "filename_prefix": "D_9B",
+        "crf": 19,
+        "save_conditioning": false,
+        "metadata": ""
+      }
+    },
+    {
+      "id": 765,
+      "type": "SeedNode",
+      "mode": 0,
+      "widgets_values": [
+        1733,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "seed": 1733,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 1497,
+      "type": "ValuePresets (obvpm)",
+      "mode": 0,
+      "widgets_values": [
+        "",
+        "",
+        "{\"upscale_to_megapixels\":1,\"refine_amount\":0.3}"
+      ]
+    },
+    {
+      "id": 1434,
+      "type": "H3JointRender",
+      "mode": 2,
+      "widgets_values": [
+        "project1",
+        "upscale",
+        19,
+        5
+      ],
+      "widgets_values_named": {
+        "base_folder": "project1",
+        "filename_prefix": "upscale",
+        "crf": 19,
+        "window_seconds": 5
+      }
+    },
+    {
+      "id": 761,
+      "type": "2dfe5d66-f99d-4412-be06-6afeace16916",
+      "mode": 0,
+      "widgets_values": [
+        "",
+        "3:4 (Portrait Standard)",
+        0.98,
+        "H3OBVGEIRU/P6"
+      ],
+      "widgets_values_named": {
+        "value": "",
+        "aspect_ratio_1": "3:4 (Portrait Standard)",
+        "value_2": 0.98,
+        "value_3": "H3OBVGEIRU/P6"
+      }
+    },
+    {
+      "id": 1221,
+      "type": "H3Timeline",
+      "mode": 0,
+      "widgets_values": [
+        "first.mp4\nsecond.mp4",
+        "H3OBVGEIRU/P6",
+        "obvpm_h3_preview",
+        "export",
+        19,
+        false,
+        "{\"source\":\"second.mp4\",\"role\":\"extend\",\"window\":\"39\",\"mode\":\"masked\"}",
+        "[restore]",
+        "[skip]",
+        true,
+        true,
+        12,
+        true,
+        true,
+        0,
+        false,
+        true,
+        7,
+        false,
+        "{\"preset\":\"Custom\",\"reference\":\"second.mp4\",\"attention\":10,\"noise\":1,\"fade\":\"linear\",\"chunks\":0,\"blocks\":\"\",\"scope\":\"All masked joins\",\"capstone\":\"Off\",\"front\":0,\"back\":0,\"upscale\":\"OBVPM Joint\",\"protection\":\"From clips\",\"windows\":\"Standard\",\"window\":124,\"overlap\":39,\"switch\":6,\"run\":\"\",\"target\":1,\"cut_check\":\"On\",\"retries\":0}"
+      ],
+      "widgets_values_named": {
+        "sequence": "first.mp4\nsecond.mp4",
+        "base_folder": "H3OBVGEIRU/P6",
+        "preview_filename": "obvpm_h3_preview",
+        "export_filename_prefix": "export",
+        "crf": 19,
+        "auto_add": false,
+        "pin_state": "{\"source\":\"second.mp4\",\"role\":\"extend\",\"window\":\"39\",\"mode\":\"masked\"}",
+        "restore_groups": "[restore]",
+        "skip_restore_nodes": "[skip]",
+        "snap_cuts_to_grid": true,
+        "level_lock": true,
+        "level_lock_frames": 12,
+        "level_lock_flicker": true,
+        "crossfade": true,
+        "crossfade_frames": 0,
+        "audio_declick": false,
+        "level_lock_local": true,
+        "duration_seconds": 7,
+        "upscaling": false,
+        "geiru_settings": "{\"preset\":\"Custom\",\"reference\":\"second.mp4\",\"attention\":10,\"noise\":1,\"fade\":\"linear\",\"chunks\":0,\"blocks\":\"\",\"scope\":\"All masked joins\",\"capstone\":\"Off\",\"front\":0,\"back\":0,\"upscale\":\"OBVPM Joint\",\"protection\":\"From clips\",\"windows\":\"Standard\",\"window\":124,\"overlap\":39,\"switch\":6,\"run\":\"\",\"target\":1,\"cut_check\":\"On\",\"retries\":0}"
+      }
+    },
+    {
+      "id": 1641,
+      "type": "H3SequenceDirector",
+      "mode": 0,
+      "widgets_values": [
+        "{}"
+      ]
+    }
+  ]
+}
