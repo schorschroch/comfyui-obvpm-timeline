@@ -22,6 +22,7 @@ from .nodes_joint import (H3ContextWindows, H3JointAudioMask,
 from .nodes_load import H3LoadMCtx, H3LoadVideoWithMCtx
 from .nodes_render import H3JointRender
 from .nodes_result import H3ResultPreview
+from .nodes_director import H3SequenceDirector
 from .nodes_pins import (
     H3MCtxApplyPins,
     H3MCtxPinSpec,
@@ -51,6 +52,7 @@ if getattr(PromptServer, "instance", None) is not None:
     server_jobs.register(PromptServer.instance)
 
 NODE_CLASS_MAPPINGS = {
+    "H3SequenceDirector": H3SequenceDirector,
     "H3SaveVideoWithMCtx": H3SaveVideoWithMCtx,
     "H3TrimAndSaveVideoWithMCtx": H3TrimAndSaveVideoWithMCtx,
     "H3SaveMCtxForVideo": H3SaveMCtxForVideo,
@@ -76,6 +78,7 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "H3SequenceDirector": "H3 Sequence Director · P6–P9",
     "H3SaveVideoWithMCtx": "H3 MCtx Save Video",
     "H3TrimAndSaveVideoWithMCtx": "H3 MCtx Trim and Save Video",
     "H3SaveMCtxForVideo": "H3 MCtx Save",
