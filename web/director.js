@@ -102,6 +102,9 @@ function mount(node, panel = null) {
     host.style.cssText = "height:100%;width:100%;overflow:auto;background:#111b23;color:#deebef";
     for (const name of ["pointerdown","keydown","wheel"]) host.addEventListener(name, e => e.stopPropagation());
     const root = host.attachShadow({mode:"open"});
+    // Outside the shadow root ComfyUI sees the host, not the focused text field.
+    // Keep native text editing while preventing graph clipboard actions.
+    for (const name of ["copy","cut","paste"]) root.addEventListener(name, e => e.stopPropagation());
     root.innerHTML = '<style>' +
         '*{box-sizing:border-box;font:14px/1.45 system-ui;color:inherit}main{padding:14px}'+
         'h2{font-weight:700;letter-spacing:2px;color:#75dcc8;margin:0 0 10px}'+
