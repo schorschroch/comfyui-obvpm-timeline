@@ -1,9 +1,9 @@
 # Geiru protection for Timeline joins
 
-Open [Geiru v001](../workflows/h3_obvpm_timeline_geiru_v001.json) after restarting ComfyUI and reloading the browser. It uses the same dependencies as 007A, plus [Geiru Context Suite](https://github.com/roycho87/geiru_context_suite) for protected runs. The integration uses internal adapter functions tested with version 1.1.56.
+Open [P10 Timeline Director](../workflows/H3_obvpm_P10_TimelineDirector.json) after restarting ComfyUI and reloading the browser. See the [installation notes](../README.md#installation) and install [Geiru Context Suite](https://github.com/roycho87/geiru_context_suite) for protected runs. The integration uses internal adapter functions tested with version 1.1.56.
 
 1. Generate a clip and add it to the Timeline, or use an existing take with a matching .mctx.safetensors file.
-2. Select Extend. Expand Geiru below the next-run row and choose Geiru Default. Original is the initial preset and disables protection.
+2. Select Extend. Expand Geiru below the next-run row and choose Geiru Default. P10 starts with Custom. Select Original to disable protection.
 3. Leave Keystone on Auto for the first compatible take up to and including the pinned clip. To change scenes, select a specific take from the dropdown. The selection follows the clip path across timeline moves. It uses the first single-frame latent after any hidden head context, independent of timeline cuts.
 4. Run and review the result before adding it. For a comparison, repeat with Original using the same source, cut, prompt and seed.
 

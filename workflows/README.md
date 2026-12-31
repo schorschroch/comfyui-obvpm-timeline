@@ -1,14 +1,14 @@
 # OBVPM Timeline Workflows
 
-This folder contains ComfyUI workflow files to be used with the [comfyui-obvpm-timeline](https://github.com/chanon/comfyui-obvpm-timeline) custom node pack.
+## P10 Timeline Director
 
-The version format is 
+[H3_obvpm_P10_TimelineDirector.json](H3_obvpm_P10_TimelineDirector.json) is the neutral starting point for manual and automatic generation. See the [P10 quick start](../README.md#getting-started-with-p10) for dependencies, model selection, script format and rendering. Save a separate project copy before adding your media or prompts.
 
-v`[comfyui-obvpm-timeline nodepack version to use it with]`-`[workflow version no]`
+## Original R2V examples
 
-Use the latest workflow where possible. Older ones are kept for reference or in case a newer one has bugs or compatibility issues with a ComfyUI install.
+The files below are retained for compatibility with earlier releases. Their version numbers refer to the upstream workflow series.
 
-## v0.1.4-007A (Latest HEAD)
+## v0.1.4-007A
 
 - New workflow [`h3_obvpm_timeline_r2v_v0.1.4-007A.json`](h3_obvpm_timeline_r2v_v0.1.4-007A.json): 007 with fixed model defaults, otherwise the same. It runs on this pack's 0.1.4.
 - **Needs [comfyui-obvpm](https://github.com/chanon/comfyui-obvpm) 0.2.16 or newer** (and comfyui-obvpm-timeline 0.1.4 or newer). With 0.2.16, a workflow first opened while an older comfyui-obvpm was installed no longer loses the names its Get nodes read by (#47), and a model in a hidden field -- the turbo LoRA while `turbo_loader` is off -- no longer brings up ComfyUI's "Missing Models" warning; switched on and missing, it does.

@@ -1,12 +1,37 @@
 # comfyui-obvpm-timeline
 
-This local version includes the [H3 Sequence Director](DIRECTOR.md) and its P9 server worker. Keep the standalone Director package outside ComfyUI's custom_nodes directory to avoid duplicate registration.
+[Open the P10 workflow](workflows/H3_obvpm_P10_TimelineDirector.json) to plan a MiniMax H3 video, render connected segments, review alternate takes and export the complete timeline. The Sequence Director and its local server worker are included in this package. Previously saved P6–P9 workflows still work with the standalone node provided here.
 
-A MiniMax H3 ComfyUI workflow and nodes that allow generating, extending, prepending, bridging and editing videos in an easy to use UI.
+## Getting started with P10
 
-The timeline node is like a mini video editor.
+1. Install [this version of the Timeline package](#installation) and the [supporting nodes](#dependencies). Move any previous standalone Sequence Director package outside `ComfyUI/custom_nodes` to avoid duplicate registration. Restart ComfyUI and reload the browser.
+2. Open the [P10 template](workflows/H3_obvpm_P10_TimelineDirector.json). Choose **Save As** and set a project folder in **H3 REF2VA Input**. The template starts with an empty timeline, no script, no selected RefMods and no reference files. Supply your own references as needed.
+3. Check **H3 Generation Engine Settings** and **H3 Upscale Engine Settings**. Both use the standard MiniMax H3 REF2VA model. Select the corresponding files if your model folders differ from `H3-DM` and `H3`. Set aspect ratio and generation size in **H3 REF2VA Input** (16:9, 0.5 MP by default). Set the output size in **H3 Upscale Options** (2 MP by default).
+4. In the Director, enter segment prompts or open **Import script or JSON**, paste a script and click **Replace plan**. Each new segment extends the last accepted clip. Keep **Start** set to **New** for an empty timeline.
 
-And it also supports creating seamless looping videos.
+```text
+[GLOBAL]
+A quiet mountain lake at sunrise. Keep the camera moving slowly forward.
+
+[SEGMENT 01 | 7s]
+The camera glides over the water toward a wooden pier.
+
+[SEGMENT 02 | 7s]
+Continue above the pier as the sun clears the ridge.
+```
+
+5. Choose **Execution mode** and click **Render All**. For **Browser**, keep the workflow open in the same tab. For **Server**, install Node.js 24 on the ComfyUI process PATH and wait for server confirmation before closing the tab. ComfyUI must stay running in both modes. Reconnect using **Server runs → Connect**.
+6. Use **After the last segment** to choose **Upscale + Export**, **Export only** or **Off**. The default also exports an original-resolution copy. Keep the matching motion context and conditioning files with each MP4 for upscaling. Output links appear in the Director. The default folder is `ComfyUI/output/H3/P10`.
+
+### Mixing manual and automatic takes
+
+Choose **Manual Mode** and wait for the current job to finish. Hiding the Director only changes the layout. Render normally, add a take from Result Preview, then choose **Sync from Timeline**. Review the proposed segment and optionally import its prompt, seed and duration. Confirm with **Adopt as Segment** or choose **Replace Segment** for an alternate take.
+
+The Director checks the clip's source and pauses automatic continuation while the timeline differs from the saved run. Replacing a take detaches later dependent clips from the new branch. Use **Load variant** to restore the previous version. Save the workflow and choose **Resume from Timeline** to continue or export.
+
+See the [Director guide in German](DIRECTOR.md) for review, retries, server jobs and recovery, and [Geiru protection](docs/geiru.md) for clip continuity.
+
+## Timeline editor
 
 <img src="assets/timeline-node.png" title="" alt="The Timeline node: three clips on the timeline, with the first one set to be prepended" width="804">
 
@@ -20,7 +45,7 @@ If these nodes and workflows save you time, consider supporting their developmen
 
 ### Workflow Updates
 
-#### v0.1.4-007A (Latest HEAD)
+#### v0.1.4-007A (upstream template)
 
 - New workflow [`h3_obvpm_timeline_r2v_v0.1.4-007A.json`](workflows/h3_obvpm_timeline_r2v_v0.1.4-007A.json): 007 with fixed model defaults, otherwise the same. It runs on this pack's 0.1.4.
 - **Needs [comfyui-obvpm](https://github.com/chanon/comfyui-obvpm) 0.2.16 or newer** (and comfyui-obvpm-timeline 0.1.4 or newer). With 0.2.16, a workflow first opened while an older comfyui-obvpm was installed no longer loses the names its Get nodes read by (#47), and a model in a hidden field -- the turbo LoRA while `turbo_loader` is off -- no longer brings up ComfyUI's "Missing Models" warning; switched on and missing, it does.
@@ -152,7 +177,7 @@ The workflows use these custom node packs, so install all of them:
 | Custom node pack                                                                                       | Used for                                                                                  |
 | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | [comfyui-obvpm-timeline](https://github.com/chanon/comfyui-obvpm-timeline) (this pack)                 | The Timeline node, pins, joint render, upscale pass, result preview                       |
-| [comfyui-obvpm](https://github.com/chanon/comfyui-obvpm) (0.2.9 or newer)                              | Bundles, Settings Presets, switches and gates, Load Images & Compose, Compatibility Check |
+| [comfyui-obvpm](https://github.com/chanon/comfyui-obvpm) (0.2.16 or newer for P10)                     | Bundles, Settings Presets, switches and gates, Load Images & Compose, Compatibility Check |
 | [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes)                                            | Set / Get nodes, Sage attention patch                                                     |
 | [Comfyui_Minimax_h3_latent_Upscaler](https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler) | The latent upscaler used by the upscale pass                                              |
 | [ComfyUI-MiniMax-H3-Turbo](https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo)                       | Turbo LoRA loader for larryvrh turbo                                                      |
@@ -179,18 +204,13 @@ If you have this pack installed, remove it, restart ComfyUI and re-run the exten
 
 ## Installation
 
-Clone (or copy) this folder into `ComfyUI/custom_nodes`:
+Copy this checkout into `ComfyUI/custom_nodes/comfyui-obvpm-timeline`. Use the version containing `web/manual.js` and `server_jobs.py` for P10. In addition to the node packs listed above, the template includes nodes from ComfyUI-MiniMaxH3Mod and ComfyUI-H3-Text-Encoders. Install Geiru Context Suite for protected runs. The Director server worker uses Node.js built-ins and requires no npm install.
 
-```
-cd ComfyUI/custom_nodes
-git clone https://github.com/chanon/comfyui-obvpm-timeline
-```
+Restart ComfyUI and reload the browser after installation.
 
-Restart ComfyUI. No extra Python dependencies are required. 
+## Workflow files
 
-## Workflow
-
-The workflow is available in the [workflows](https://github.com/chanon/comfyui-obvpm-timeline/tree/main/workflows) folder. Use the latest, `h3_obvpm_timeline_r2v_v0.1.4-007A.json` (it needs comfyui-obvpm 0.2.16 and this pack's 0.1.4, see [the workflow changelog](workflows/README.md)); the older `-007`, `-006` and `-004` are kept for setups that cannot update yet.
+Use [P10](workflows/H3_obvpm_P10_TimelineDirector.json) for the integrated Director. The [workflow archive](workflows/README.md) lists the original R2V examples for older setups. They use the manual timeline.
 
 ## Other Notes
 

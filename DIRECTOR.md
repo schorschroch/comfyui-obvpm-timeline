@@ -1,12 +1,26 @@
-# H3 Sequence Director · P9, P8, P7 und P6
+# H3 Sequence Director · P6 bis P10
 
-## P9 – Director in der Timeline
+## P10 – Manuelle Takes und automatisches Extending
 
-In der [P9-Vorlage](workflows/H3_obvpm_P9_TimelineDirector.json) sitzt der Director rechts in der H3 Timeline. Über „Hide P9 Director“ erhält die Timeline die volle Breite. Das Ausblenden lässt laufende Aufträge weiterlaufen.
+Öffne die [P10-Vorlage](workflows/H3_obvpm_P10_TimelineDirector.json). Wähle im Director **Browser** oder **Server** und trage dein Drehbuch ein. Der Director schreibt freigegebene Clips direkt in die Timeline. In umgekehrter Richtung erkennt er geänderte Clips und wartet auf deine Bestätigung.
+
+1. Wähle **Manual Mode**. Bei einem laufenden Auftrag wartet der Director auf dessen Abschluss. Beginne erst mit dem manuellen Rendern, wenn **Exit Manual Mode** angezeigt wird und kein Auftrag mehr läuft. Das Ausblenden des Directors allein pausiert keinen Auftrag.
+2. Rendere mit den normalen ComfyUI-Einstellungen. Übernimm den gewünschten Take über die Result Preview in die Timeline. Für eine Fortsetzung muss der Take vom letzten passenden Clip per Extend erzeugt worden sein.
+3. Wähle **Adopt as Segment …** oder **Sync from Timeline**. Mehrere neue Clips werden in Reihenfolge den nächsten aktiven Segmenten zugeordnet. **Import Settings** übernimmt verfügbare Prompts, Seeds und Dauern. Importierte Prompts werden als vollständiger Prompt behandelt. Ohne Import bleiben die Planwerte bestehen.
+4. Prüfe Clips und Schnittmeldungen vor der Bestätigung. Solange die Timeline abweicht, bleibt die Fortsetzung gesperrt. **Restore Director Timeline** setzt nur die Clipauswahl zurück. Dateien bleiben erhalten.
+5. **Resume from Timeline** setzt am nächsten offenen Segment fort oder startet die ausstehende Ausgabe. Im Server-Modus wird die neue Variante bei der Übergabe als eigener Lauf angelegt. Warte vor dem Schließen des Browsers auf die Serverbestätigung. Speichere den Workflow nach der Übernahme, solange der neue Stand nur lokal vorliegt.
+
+Für einen Austausch ersetze den Clip direkt in der Timeline oder hänge einen einzelnen Alternativtake an und wähle **Replace Segment …**. Spätere, vom alten Clip abhängige Takes scheiden aus der neuen Sequenz aus. **Load variant** stellt den bisherigen Stand wieder her. Frühere Gesamtexporte bleiben auf der Festplatte.
+
+Für die erste Übernahme ohne laufendes Drehbuch muss ein gültiger Plan vorliegen. **New** ordnet die vorhandenen Clips ab Segment 1 zu. Bei **Timeline** oder **Selected** dienen vorhandene Clips als Ausgangsmaterial. Die Synchronisation unterstützt vollständige, eindeutige MP4-Takes mit passender Motion-Context-Datei. Schnitte, Schleifen und umsortierte Clipketten lassen sich nicht automatisch zuordnen. Das Upscaling benötigt zusätzlich die Conditioning-Dateien.
+
+## P9 und P10 – Director in der Timeline
+
+In der [P10-Vorlage](workflows/H3_obvpm_P10_TimelineDirector.json) sitzt der Director rechts in der H3 Timeline. Über „Hide P10 Director“ erhält die Timeline die volle Breite. Das Ausblenden lässt laufende Aufträge weiterlaufen.
 
 Der Plan liegt in den Eigenschaften der Timeline #1221. Diese lokale Version von comfyui-obvpm-timeline enthält den Director, die Rendersteuerung und den Server-Worker. Das separate Director-Paket muss außerhalb von custom_nodes bleiben. Ältere Workflows können den bisherigen Node H3SequenceDirector weiter verwenden.
 
-## P9 – Ausführungsmodus
+## P9 und P10 – Ausführungsmodus
 
 Im Director kannst du vor „Render All“ zwischen **Server** (Standard) und **Browser** wählen. Speichere den Workflow, damit die Auswahl beim nächsten Öffnen erhalten bleibt.
 
@@ -16,16 +30,16 @@ Bei einem vorhandenen Lauf fragt der Director vor dem Wechsel nach. Er legt den 
 
 ### Serverlauf ohne offenen Browser
 
-P9 nutzt die lokale ComfyUI-Instanz und Node.js 24 im PATH des ComfyUI-Prozesses. Keine npm-Pakete nötig. Die Serversteuerung ist für den lokalen Zugriff über 127.0.0.1 vorgesehen. P6 bis P8 verwenden weiterhin die Steuerung im Browser.
+P9 und P10 nutzen die lokale ComfyUI-Instanz und Node.js 24 im PATH des ComfyUI-Prozesses. Keine npm-Pakete nötig. Die Serversteuerung ist für den lokalen Zugriff über 127.0.0.1 vorgesehen. P6 bis P8 verwenden weiterhin die Steuerung im Browser.
 
-1. Nach der Installation ComfyUI neu starten, den Browser mit Strg+F5 neu laden und `H3_obvpm_P9_TimelineDirector.json` öffnen. Referenzmedien auswählen und ein eigenes Drehbuch eingeben. Den Generationsmodus beibehalten.
+1. Nach der Installation ComfyUI neu starten, den Browser mit Strg+F5 neu laden und `H3_obvpm_P10_TimelineDirector.json` öffnen. Referenzmedien auswählen und ein eigenes Drehbuch eingeben. Den Generationsmodus beibehalten.
 2. Segmente, Seeds, Schnittprüfung und Ausgabe wie in P7 und P8 festlegen. Für einen unbeaufsichtigten Lauf **Review every** auf **0** setzen. Die Prüfung hält bei fehlendem Bericht oder nach ausgeschöpften Wiederholungen trotzdem an.
-3. **Render All** starten. Warten, bis eine Lauf-ID und die Bestätigung vom Server erscheinen. Dann darf der Browser geschlossen werden. **Prepare only** speichert dieselben Einstellungen ohne GPU-Auftrag. **Resume** startet den vorbereiteten Lauf.
+3. **Render All** starten. Warten, bis eine Lauf-ID und die Bestätigung vom Server erscheinen. Dann darf der Browser geschlossen werden. **Prepare only** speichert dieselben Einstellungen ohne GPU-Auftrag. In P10 startet **Resume from Timeline** den vorbereiteten Lauf, in P9 **Resume**.
 4. ComfyUI und den Rechner während des Renderns eingeschaltet lassen. Der lokale Worker reicht jeweils nur einen Auftrag ein, prüft dessen Ergebnis und startet die nächsten Schritte mit dem freigegebenen Clip. Die Generierungs- und Upscale-Graphen werden bei der Übergabe gespeichert. Änderungen im Editor ändern den laufenden Auftrag nicht.
-5. Zur Rückkehr P9 öffnen, **Server runs** anklicken, die ID wählen und **Connect** drücken. Das übernimmt Plan, Varianten und Timeline in den Editor. Bei einem bereits gespeicherten P9-Lauf ist auch **Load server state** möglich. Ein aktiver Lauf benötigt kein erneutes Resume. Die Ergebnislinks erscheinen nach dem Export unten im Director.
-6. **Pause** wartet den laufenden Auftrag ab. **Stop** fordert dessen gezielten Abbruch an. Ein laufender Originalexport kann noch fertig werden. Manuelle Freigaben, neue Takes und **Resume** sind auch nach dem Wiederverbinden möglich. Pro lokalem ComfyUI-Benutzer läuft eine P9-Serie gleichzeitig.
+5. Zur Rückkehr den passenden Workflow öffnen, **Server runs** anklicken, die ID wählen und **Connect** drücken. Das übernimmt Plan, Varianten und Timeline in den Editor. Bei einem bereits gespeicherten Serverlauf ist auch **Load server state** möglich. Ein aktiver Lauf benötigt kein erneutes Resume. Die Ergebnislinks erscheinen nach dem Export unten im Director.
+6. **Pause** wartet den laufenden Auftrag ab. **Stop** fordert dessen gezielten Abbruch an. Ein laufender Originalexport kann noch fertig werden. Manuelle Freigaben, neue Takes und **Resume** sind auch nach dem Wiederverbinden möglich. Pro lokalem ComfyUI-Benutzer läuft eine Serversequenz gleichzeitig.
 
-Unter `ComfyUI/user/__obvpm_director` liegen die lokalen Auftragsdaten mit Prompts, Workflow-Einstellungen und Fortschritt. Videos und zugehörige Dateien liegen standardmäßig in `ComfyUI/output/H3OBVGEIRU/P9`. Änderungen an einem abgeschlossenen Lauf über **New variant** vornehmen. Für eine Variante mit anderen Engine-Einstellungen den zugehörigen Workflow öffnen und die Einstellungen vor dem Start der Variante prüfen. Die JSON-Sicherung des Directors enthält keine Video- oder Modelldateien.
+Unter `ComfyUI/user/__obvpm_director` liegen die lokalen Auftragsdaten mit Prompts, Workflow-Einstellungen und Fortschritt. Videos und zugehörige Dateien liegen bei der P10-Vorlage standardmäßig in `ComfyUI/output/H3/P10`. Änderungen an einem abgeschlossenen Lauf über **New variant** vornehmen. Für eine Variante mit anderen Engine-Einstellungen den zugehörigen Workflow öffnen und die Einstellungen vor dem Start der Variante prüfen. Die JSON-Sicherung des Directors enthält keine Video- oder Modelldateien.
 
 Bei einem ComfyUI-Neustart ruht der Lauf bis zur erneuten Verbindung und **Resume**. Ist der letzte Auftrag aus der ComfyUI-Historie verschwunden, prüft der Director die Queue und hält bei unbekanntem Ergebnis an. Vor einem erneuten Versuch den Projektordner auf bereits fertiggestellte Takes prüfen.
 

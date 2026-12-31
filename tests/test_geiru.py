@@ -221,7 +221,7 @@ class GeiruTests(unittest.TestCase):
                     self.assertTrue(torch.equal(clean[:, :, -1], orig[:, :, -1]))
 
     def test_workflow(self):
-        w = json.loads((ROOT / "workflows/h3_obvpm_timeline_geiru_v001.json").read_text("utf8"))
+        w = json.loads((ROOT / "workflows/H3_obvpm_P10_TimelineDirector.json").read_text("utf8"))
         nodes = {n["id"]: n for n in w["nodes"]}
         for link, src, slot, dst, port, kind, *_ in w["links"]:
             if {src, dst} & {1631, 1632}:
