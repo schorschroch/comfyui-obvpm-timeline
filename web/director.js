@@ -7,6 +7,81 @@ import {modes,outputURL,unfinished} from "./delivery.js";
 import {ServerRunner} from "./server.js";
 import {livePreview} from "./live.js";
 
+// Only translate Director messages. Saved checkpoints and API values keep their original format.
+const messages = new Map([["Abgeschlossen", "Completed"],
+    ["Stop angefordert", "Stop requested"],
+    ["Der Variantenstart und die früheren Segmente müssen erhalten bleiben.", "Keep the variant starting point and all earlier segments."],
+    ["Motion Context fehlt oder ist ungültig: ", "Motion context is missing or invalid: "],
+    ["Auftrag fehlt in Queue und Historie. Vor Resume die Ausgaben prüfen.", "Job missing from queue and history. Check the output before resuming."],
+    ["Gesamtexport · Originalauflösung …", "Exporting the full video at original resolution …"],
+    ["OBVPM hat keinen Exportpfad geliefert.", "OBVPM returned no export path."],
+    ["Upscale · Prüfe alle Clips …", "Upscale · Checking all clips …"],
+    ["Upscale · Gesamte Timeline mit Ton …", "Upscaling the full timeline with audio …"],
+    ["Upscale-Auftrags-ID nicht bestätigt.", "Upscale job ID was not confirmed."],
+    ["Prüfe Workflow …", "Checking workflow …"],
+    ["Projektordner hat sich geändert. Ursprünglichen Ordner wiederherstellen.", "Project folder changed. Restore the original folder."],
+    ["Für den Upscale muss Conditioning an Save angeschlossen sein.", "Connect conditioning to Save for upscaling."],
+    ["Letzter Clip wurde ausgetauscht.", "The last clip has been replaced."],
+    ["Zuerst einen Take prüfen und freigeben.", "Review and approve a take first."],
+    ["Take oder Vorgänger hat sich geändert.", "The take or its source clip has changed."],
+    ["ComfyUI hat die Auftrags-ID nicht bestätigt.", "ComfyUI did not confirm the job ID."],
+    ["Motion Context gehört zu einem anderen Vorgänger.", "Motion context belongs to a different source clip."],
+    ["Pausiert · Take prüfen und freigeben oder erneut rendern.", "Paused · Review the take and approve it or render again."],
+    ["Gestoppt", "Stopped"],
+    ["Pausiert", "Paused"],
+    ["P9-Server oder Lauf nicht gefunden. ComfyUI-Neustart und Serverläufe prüfen.", "P9 server or run not found. Check that ComfyUI has restarted and review Server runs."],
+    ["Verbindung unterbrochen · Serverstatus wird erneut abgefragt.", "Connection lost · Retrying server status check."],
+    ["Serverlauf wird vorbereitet …", "Preparing server run …"],
+    ["Format: [SEGMENT 01 | 7s] mit Prompt in der nächsten Zeile.", "Format: [SEGMENT 01 | 7s] with the prompt on the next line."],
+    ["Keine Segmente gefunden.", "No segments found."],
+    ["Start- oder Seed-Modus ungültig.", "Invalid start or seed mode."],
+    ["Frühere Segmente dürfen sich nicht ändern.", "Earlier segments must stay unchanged."],
+    [" prüfen: Prompt, Seed, Fenster und Dauer (0,2–150 s).", " · Check prompt, seed, window and duration (0.2–150 s)."],
+    ["Kein aktives Segment.", "No active segments."],
+    ["P6 benötigt ", "The workflow requires "],
+    ["P6 im Generation-Modus mit unveränderten Prompt- und Save-Anschlüssen öffnen.", "Open the workflow in generation mode with the original prompt and save connections."],
+    ["P6 benötigt genau eine Timeline.", "The workflow requires exactly one timeline."],
+    ["In der Timeline einen Extend auswählen oder mit New starten.", "Select an Extend pin on the timeline or start with New."],
+    ["Als Start einen ungeschnittenen, eindeutigen MP4-Clip wählen.", "Select a unique, untrimmed MP4 clip to start."],
+    ["Render abgebrochen oder fehlgeschlagen. ComfyUI-Historie prüfen.", "Render cancelled or failed. Check ComfyUI history."],
+    ["Kein eindeutiges Ergebnis mit passendem Vorgänger.", "No unique result matches the source clip."],
+    ["0–5 Wiederholungen und gültiges Prüfintervall wählen.", "Select 0–5 retries and a valid review interval."],
+    ["Für die Schnittprüfung Geiru Custom oder Geiru Default und Standard-Fenster wählen.", "Cut detection requires Geiru Custom or Geiru Default and the Standard window."],
+    ["Kein gültiger Variantenstart.", "Invalid starting point for the variant."],
+    ["Ungültige P8-Ausgabe.", "Invalid output mode."],
+    ["P8-Upscale benötigt vollständige MP4-Einträge.", "Upscaling requires complete MP4 entries."],
+    ["Conditioning fehlt: ", "Missing conditioning: "],
+    ["Upscale-Zweig prüfen: Joint Render, Vorschau und Temporal Chunking müssen aktiv sein.", "Check the upscale branch. Enable Joint Render, preview and Temporal Chunking."],
+    ["Upscale-Projektordner stimmt nicht mit dem Lauf überein.", "The upscale project folder does not match the run."],
+    ["Kein bestätigter Gesamtexport. Upscale in der Historie prüfen und mit Resume fortsetzen.", "Full export not confirmed. Check upscale history and select Resume."],
+    ["ComfyUI-Port fehlt.", "Missing ComfyUI port."],
+    ["Pause nach dem laufenden Auftrag", "Pause after the current job"],
+    ["Serverlauf nicht gefunden.", "Server run not found."],
+    ["P9 ist nur lokal verfügbar.", "P9 is available locally only."],
+    ["Ungültige Lauf-ID.", "Invalid run ID."],
+    ["Server neu gestartet · Resume zum Prüfen und Fortsetzen.", "Server restarted · Select Resume to check and continue."],
+    ["Unerwartete Lauf-ID.", "Unexpected run ID."],
+    ["Dieser Lauf ist bereits aktiv.", "This run is already active."],
+    ["Ein anderer P9-Lauf ist aktiv. Über Serverläufe verbinden.", "Another P9 run is active. Connect via Server runs."],
+    ["Zuerst Take auswählen oder erneut rendern.", "Select a take or render again first."],
+    ["Node.js 24 fehlt im PATH von ComfyUI.", "Node.js 24 is missing from ComfyUI's PATH."],
+    ["Serverlauf gestartet", "Server run started"],
+    ["Kein neuer P9-Lauf.", "Expected a new P9 run."],
+    ["Lauf existiert bereits. Über Serverläufe verbinden.", "Run already exists. Connect via Server runs."],
+    ["Vorbereitet · Start mit Resume", "Prepared · Select Resume to start"],
+    ["Stand geändert. Serverlauf erneut verbinden.", "State changed. Reconnect to the server run."],
+    ["Unbekannte Aktion.", "Unknown action."]]);
+function directorMessage(value) {
+    if (messages.has(value)) return messages.get(value);
+    if (typeof value !== "string") return value;
+    for (const [source, label] of messages) {
+        if (value.startsWith(source) || value.endsWith(source)) {
+            return value.replace(source, label).replace(". Mit New starten oder Nur Export wählen.", ". Start with New or choose Export only.");
+        }
+    }
+    return value.replace(/^P9-Worker beendet /, "P9 worker exited ");
+}
+
 function mount(node, panel = null) {
     // Keep the plan out of H3Timeline's render inputs and widget ordering.
     const planWidget = panel ? {
@@ -47,17 +122,17 @@ function mount(node, panel = null) {
     const key = () => "obvpm.p" + version() + ".latest." + node.id +
         (panel ? "." + node.graph?.id : "");
     let variants = [], preview = null;
-    let plan = defaults(), run = null, message = "Bereit", error = false;
+    let plan = defaults(), run = null, message = "Ready", error = false;
     let expanded = new Set([0]), script = "";
     const view = {
         variants:()=>variants,
         restore:state=>load(JSON.stringify({plan:{...state.plan,execution:"Server"},run:state.run,variants:state.variants}),true),
         snapshot: async () => {
-            if (node.graph !== app.graph) throw Error("Director im aktiven Hauptworkflow öffnen.");
+            if (node.graph !== app.graph) throw Error("Open the Director in the active main workflow.");
             return app.graphToPrompt();
         },
         async upscaleSnapshot() {
-            if (node.graph !== app.graph) throw Error("Director im aktiven Workflow öffnen.");
+            if (node.graph !== app.graph) throw Error("Open the Director in the active workflow.");
             const toggle = node.graph.getNodeById(1221).widgets.find(w=>w.name==="upscaling");
             const before = toggle.value;
             try {
@@ -96,7 +171,7 @@ function mount(node, panel = null) {
     function persist() {
         planWidget.value = JSON.stringify({plan,run,variants});
         try { localStorage.setItem(key(), planWidget.value); }
-        catch { message = "Browserspeicher voll. Workflow oder JSON sichern."; error = true; }
+        catch { message = "Browser storage is full. Save the workflow or export the JSON."; error = true; }
         node.setDirtyCanvas(true);
     }
 
@@ -104,7 +179,7 @@ function mount(node, panel = null) {
         const data = JSON.parse(text || "{}");
         const next = {...defaults(), ...(data.plan ?? data)};
         if (!Array.isArray(next.segments) || !next.segments.every(s => typeof s?.text === "string")
-            || typeof next.global !== "string") throw Error("Ungültiges Director-JSON.");
+            || typeof next.global !== "string") throw Error("Invalid Director JSON.");
         const state = checkpoint ? data.run ?? null : null;
         if (state && (!/^[0-9a-f]{8}$/.test(state.id) || !Array.isArray(state.steps) ||
             !Array.isArray(state.done) || !Array.isArray(state.lines) ||
@@ -113,8 +188,8 @@ function mount(node, panel = null) {
             state.steps.slice(0,state.draft ? state.done.length+1 : undefined).some(s => !Number.isSafeInteger(s?.index) || s.index < 0 ||
                 s.index >= next.segments.length || typeof s.prompt !== "string") ||
             (state.pending && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(state.pending))))
-            throw Error("Ungültiger Director-Fortschritt.");
-        if (state?.delivery && version() < 8) throw Error("Dieser Lauf benötigt P8 oder höher.");
+            throw Error("Invalid Director progress data.");
+        if (state?.delivery && version() < 8) throw Error("This run requires P8 or later.");
         if (version() === 9 && next.execution !== "Browser") next.execution = "Server";
         if (version() >= 7) {
             Object.assign(next,{version:version(),check:next.check ?? true,retries:next.retries ?? 2,
@@ -123,17 +198,17 @@ function mount(node, panel = null) {
                 next.delivery ??= modes[0];
                 next.baseExport ??= true;
             }
-        } else if (state?.quality) throw Error("Dieser Lauf benötigt den P7-Workflow.");
+        } else if (state?.quality) throw Error("This run requires the P7 workflow.");
         else delete next.version;
         variants = version() >= 7 && Array.isArray(data.variants) ? data.variants : [];
         preview = null;
         plan = next;
         run = state;
         expanded = new Set([0]);
-        message = !run ? "Bereit" : run.review ? "Take zur Freigabe prüfen" :
-            run.done.length === run.steps.length && unfinished(run) ? "Ausgabe offen · Resume" :
-            run.draft ? "Variante bearbeiten" : run.done.length === run.steps.length ?
-            "Abgeschlossen" : "Gespeicherter Lauf · Resume zum Fortsetzen";
+        message = !run ? "Ready" : run.review ? "Review the take for approval" :
+            run.done.length === run.steps.length && unfinished(run) ? "Export pending · Select Resume" :
+            run.draft ? "Edit variant" : run.done.length === run.steps.length ?
+            "Completed" : "Saved run · Select Resume to continue";
         error = false;
         draw();
     }
@@ -157,7 +232,7 @@ function mount(node, panel = null) {
         const l = el(parent,"label",label + " ");
         const list = Array.isArray(type);
         const x = el(l, list ? "select" : type === "textarea" ? type : "input");
-        if (list) for (const item of type) x.add(new Option(item || "Auto",item));
+        if (list) for (const item of type) x.add(new Option(item === "Nur Export" ? "Export only" : item === "Aus" ? "Off" : item || "Auto",item));
         else if (type !== "textarea") x.type = type;
         x.placeholder = placeholder;
         if (type === "checkbox") x.checked = !!obj[name];
@@ -181,32 +256,32 @@ function mount(node, panel = null) {
             const choices = el(top,"select");
             for (const [i,v] of variants.entries())
                 choices.add(new Option((version() === 9 ? (v.plan.execution ?? "Server") + " · " : "") +
-                    v.run.id + " · " + v.run.done.length + " Clips",i));
-            button(top,"Variante laden",()=>{
+                    v.run.id + " · " + v.run.done.length + " clips",i));
+            button(top,"Load variant",()=>{
                 const saved = variants[Number(choices.value)];
                 const other = variants.filter(v => v !== saved);
                 if (run) other.push({plan,run});
-                if (!run && !confirm("Plan durch diese Variante ersetzen?")) return;
+                if (!run && !confirm("Replace the current plan with this variant?")) return;
                 load(JSON.stringify({...saved,variants:other}),true);
                 timeline(run);
                 persist();
             },unavailable);
         }
         if (!run) return;
-        if (run.parent) el(panel,"small","Variante von " + run.parent);
+        if (run.parent) el(panel,"small","Variant of " + run.parent);
         if (!run.draft) {
             const from = el(top,"select");
             for (const [pos,step] of run.steps.entries()) {
                 if (pos > run.done.length) break;
-                from.add(new Option("Ab Segment " + (step.index+1),pos));
+                from.add(new Option("From segment " + (step.index+1),pos));
             }
             from.selectedIndex = from.options.length-1;
-            button(top,"Neue Variante",()=>{
+            button(top,"New variant",()=>{
                 const branch = forkRun(run,Number(from.value),crypto.randomUUID().slice(0,8));
                 variants.push({plan:structuredClone(plan),run});
                 run = branch;
                 preview = null;
-                message = "Variante bearbeiten · Der bisherige Lauf bleibt gespeichert.";
+                message = "Editing a variant · The previous run is saved.";
                 error = false;
                 expanded = new Set([run.steps[run.done.length].index]);
                 timeline(run); persist(); draw();
@@ -218,7 +293,7 @@ function mount(node, panel = null) {
         const row = el(panel,"div");
         const list = el(row,"select");
         list.style.maxWidth = "100%";
-        const names = {clean:"kein Schnitt",cut:"Schnittverdacht",missing:"Prüfung fehlt",unchecked:"ungeprüft"};
+        const names = {clean:"no cut",cut:"possible cut",missing:"check missing",unchecked:"unchecked"};
         for (const {t,pos,index} of takes) {
             list.add(new Option("S" + (run.steps[pos].index+1) + " · T" + (index+1) +
                 " · Seed " + t.seed + " · " + names[t.verdict] + (t.accepted ? " ✓" : ""),t.clip));
@@ -227,10 +302,10 @@ function mount(node, panel = null) {
         if (preview && takes.some(x=>x.t.clip===preview)) list.value = preview;
         list.onchange = () => { preview = list.value; draw(); };
         const {t,pos,index} = takes[list.selectedIndex];
-        button(row,preview ? "Schließen" : "Ansehen",()=>{
+        button(row,preview ? "Close" : "Preview",()=>{
             preview = preview ? null : t.clip; draw();
         });
-        if (t.cuts?.length) el(panel,"small","Möglicher Schnitt bei " + t.cuts.join(" / ") + " s");
+        if (t.cuts?.length) el(panel,"small","Possible cut at " + t.cuts.join(" / ") + " s");
         if (preview) {
             const player = el(panel,"video");
             player.controls = true;
@@ -243,13 +318,13 @@ function mount(node, panel = null) {
         }
         if (run.review) {
             const actions = el(panel,"div");
-            button(actions,"Freigeben & weiter",()=>{
+            button(actions,"Approve & continue",()=>{
                 if (["cut","missing"].includes(t.verdict) &&
-                    !confirm("Trotz fehlender oder auffälliger Prüfung übernehmen?")) return;
+                    !confirm("Accept this take despite a missing check or a possible cut?")) return;
                 preview = null;
                 return activeRunner().start(plan,run,index);
             },busy || pos !== run.done.length);
-            button(actions,"Neuer Take (+1 Seed)",()=>{
+            button(actions,"New take (seed +1)",()=>{
                 preview = null;
                 return activeRunner().start(plan,run,"retry");
             },busy);
@@ -258,7 +333,7 @@ function mount(node, panel = null) {
 
     function executionMode(disabled) {
         const row = el(main,"div");
-        const label = el(row,"label","Ausführungsmodus ");
+        const label = el(row,"label","Execution mode ");
         const select = el(label,"select");
         for (const mode of ["Browser","Server"]) select.add(new Option(mode,mode));
         select.value = plan.execution ?? "Server";
@@ -266,7 +341,7 @@ function mount(node, panel = null) {
         select.onchange = () => {
             if (activeRunner().busy || run?.pending) return draw();
             if (run && !run.draft) {
-                if (!confirm("Lauf " + run.id + " als Variante behalten und den Plan im anderen Modus öffnen? Der neue Lauf startet erst mit Render All.")) {
+                if (!confirm("Save run " + run.id + " as a variant and open the plan in the other mode? Select Render All to start the new run.")) {
                     select.value = plan.execution;
                     return;
                 }
@@ -275,14 +350,14 @@ function mount(node, panel = null) {
                 preview = null;
             }
             plan.execution = select.value;
-            message = run?.draft ? "Variante bearbeiten" : "Bereit";
+            message = run?.draft ? "Edit variant" : "Ready";
             error = false;
             persist();
             node.graph?.change();
             draw();
         };
-        if (disabled) el(row,"small","Moduswechsel erst nach Abschluss des laufenden Auftrags.");
-        else if (select.value === "Browser") el(row,"small","Workflow und Browser-Tab geöffnet lassen.");
+        if (disabled) el(row,"small","Wait for the current job to finish before switching modes.");
+        else if (select.value === "Browser") el(row,"small","Keep this workflow and browser tab open.");
     }
 
     function draw() {
@@ -299,9 +374,9 @@ function mount(node, panel = null) {
         if (remote) {
             const server = el(main,"section");
             const bar = el(server,"div");
-            button(bar,"Serverläufe",async()=>{
+            button(bar,"Server runs",async()=>{
                 await serverRunner.list();
-                if (!serverRunner.jobs.length) message = "Noch keine Serverläufe vorhanden.";
+                if (!serverRunner.jobs.length) message = "No server runs yet.";
                 draw();
             },busy);
             if (serverRunner.jobs.length) {
@@ -310,33 +385,33 @@ function mount(node, panel = null) {
                 for (const job of serverRunner.jobs) list.add(new Option(
                     (job.busy ? "● " : "") + job.id + " · " + job.done + "/" + job.total +
                     " · " + new Date(job.updated).toLocaleString(),job.id));
-                button(bar,"Verbinden",()=>serverRunner.connect(list.value),busy);
+                button(bar,"Connect",()=>serverRunner.connect(list.value),busy);
             }
-            el(server,"small",runner.submitting ? "Übergabe läuft · Bitte auf die Serverbestätigung warten." :
-                busy && run ? "Serverlauf " + run.id + " · Browser kann geschlossen werden." :
-                "ComfyUI muss laufen. Nach dem Öffnen über Serverläufe → Verbinden zurückkehren.");
+            el(server,"small",runner.submitting ? "Submitting · Wait for server confirmation." :
+                busy && run ? "Server run " + run.id + " · You can close the browser." :
+                "Keep ComfyUI running. To reconnect, select Server runs → Connect.");
         } else if (version() === 9) {
-            el(main,"small","Browser-Modus · Diesen Tab mit dem Workflow bis zum Ende des Laufs geöffnet lassen.");
+            el(main,"small","Browser mode · Keep this workflow open in this tab until the run finishes.");
         }
         const tools = el(main,"div");
-        button(tools,"Letzten Stand laden",() => {
+        button(tools,"Load last save",() => {
             const saved = localStorage.getItem(key());
-            if (!saved) throw Error("Kein lokaler Stand gefunden.");
-            if (!confirm("Aktuellen Plan durch den letzten lokalen Stand ersetzen?")) return;
+            if (!saved) throw Error("No local save found.");
+            if (!confirm("Replace the current plan with the latest local save?")) return;
             load(saved,true);
             if (run && (p7 || run.done.length)) timeline(run);
         },busy);
-        button(tools,"JSON sichern",() => {
+        button(tools,"Save JSON",() => {
             const a = document.createElement("a");
             a.href = URL.createObjectURL(new Blob([JSON.stringify({plan,run,variants},null,2)],{type:"application/json"}));
             a.download = "P" + version() + "-" + (run?.id ?? "Plan") + ".json";
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href),1000);
         });
-        if (run) button(tools,"Lauf lösen",() => {
-            if (!confirm("Fortschritt vom Plan lösen? Die Clips bleiben erhalten.")) return;
+        if (run) button(tools,"Detach run",() => {
+            if (!confirm("Detach run progress from the plan? Your clips will be kept.")) return;
             if (p7 && !run.pending && !run.draft) variants.push({plan:structuredClone(plan),run});
-            run = null; preview = null; message = "Bereit"; error = false; persist(); draw();
+            run = null; preview = null; message = "Ready"; error = false; persist(); draw();
         },busy);
         if (p7) qualityPanel(busy);
         const fields = el(main,"fieldset");
@@ -344,41 +419,41 @@ function mount(node, panel = null) {
         const settings = el(fields,"section");
         if (version() >= 8) {
             const output = el(settings,"div");
-            edit(output,"Nach dem letzten Segment",plan,"delivery",modes);
+            edit(output,"After the last segment",plan,"delivery",modes);
             if (plan.delivery === modes[0]) {
-                edit(output,"Original zusätzlich",plan,"baseExport","checkbox");
-                el(settings,"small","Zielgröße und Refine in H3 Upscale Options einstellen. Alle Clips benötigen .cond und .mctx.");
+                edit(output,"Also export original",plan,"baseExport","checkbox");
+                el(settings,"small","Set the target size and refinement in H3 Upscale Options. Each clip needs .cond and .mctx files.");
             }
         }
         const row = el(settings,"div");
         edit(row,"Start",plan,"start",["Timeline","New","Selected"]).disabled = !!run?.draft;
-        edit(row,"Sek.",plan,"seconds","number");
-        edit(row,"Fenster",plan,"window",windows);
+        edit(row,"Sec.",plan,"seconds","number");
+        edit(row,"Window",plan,"window",windows);
         const seeds = el(settings,"div");
         edit(seeds,"Seed",plan,"mode",["Increment","Fixed","Random","Manual"]);
-        edit(seeds,"Basis",plan,"seed","number").style.width = "160px";
+        edit(seeds,"Base seed",plan,"seed","number").style.width = "160px";
         if (p7) {
             const controls = el(settings,"div");
-            edit(controls,"Schnittprüfung",plan,"check","checkbox");
+            edit(controls,"Check for cuts",plan,"check","checkbox");
             edit(controls,"Retries",plan,"retries","number").disabled = !plan.check;
-            edit(controls,"Freigabe alle",plan,"reviewEvery",["0","1","5"]);
-            el(settings,"small","0 = automatisch · 1 / 5 = nach jedem / jedem fünften Segment");
+            edit(controls,"Review every",plan,"reviewEvery",["0","1","5"]);
+            el(settings,"small","0 = automatic · 1 = every segment · 5 = every fifth segment");
         }
-        el(settings,"small",plan.start === "New" ? "Neue Timeline ab REF2VA. Bisherige Clips bleiben auf der Festplatte." :
-            plan.start === "Selected" ? "Fortsetzung ab Extend-Pin. Spätere Einträge werden aus der Timeline gelöst." :
-            "Masked Extend ab dem letzten Timeline-Clip.");
+        el(settings,"small",plan.start === "New" ? "Start a new timeline with REF2VA. Existing clips stay on disk." :
+            plan.start === "Selected" ? "Continue from the Extend pin. Later entries will be removed from the timeline." :
+            "Use Masked Extend from the last timeline clip.");
         const global = el(fields,"details");
         el(global,"summary","Global Prompt");
-        edit(global,"",plan,"global","textarea","Gemeinsame Angaben für alle Segmente");
+        edit(global,"",plan,"global","textarea","Shared instructions for all segments");
         const imp = el(fields,"details");
         imp.hidden = !!run?.draft;
-        el(imp,"summary","Drehbuch oder JSON importieren");
+        el(imp,"summary","Import script or JSON");
         const area = el(imp,"textarea");
         area.placeholder = "[GLOBAL]\n…\n[SEGMENT 01 | 7s]\n…\n[SEGMENT 02 | 5s]\n…";
         area.value = script;
         area.oninput = () => { script = area.value; };
-        button(imp,"Plan ersetzen",() => {
-            if (!script.trim()) throw Error("Zuerst Drehbuch oder JSON einfügen.");
+        button(imp,"Replace plan",() => {
+            if (!script.trim()) throw Error("Paste a script or JSON first.");
             if (script.trimStart().startsWith("{")) {
                 load(script,true);
                 if (run && p7) timeline(run);
@@ -404,24 +479,24 @@ function mount(node, panel = null) {
             const idx = run?.steps.findIndex(step => step.index === i);
             const done = run?.done[idx];
             const active = run && idx === run.done.length && run.pending;
-            const status = s.enabled === false ? "Aus" : done ? "✓" : active ? "◉" : "○";
+            const status = s.enabled === false ? "Off" : done ? "✓" : active ? "◉" : "○";
             const head = el(d,"summary");
             const title = () => head.textContent = status + "  " + String(i+1).padStart(2,"0") +
-                "   ·   " + seconds + " s   ·   " + (s.text.trim().slice(0,55) || "Prompt eingeben");
+                "   ·   " + seconds + " s   ·   " + (s.text.trim().slice(0,55) || "Enter a prompt");
             title();
             if (s.enabled !== false) { total += Number(seconds); count++; }
             if (run?.steps[idx]) el(d,"small","Seed " + run.steps[idx].seed + (done ? " · " + done : ""));
             if (run?.draft && i < first) {
-                el(d,"small","Aus vorheriger Variante übernommen");
+                el(d,"small","Inherited from the previous variant");
                 return;
             }
             const r = el(d,"div");
-            edit(r,"Aktiv",s,"enabled","checkbox").disabled = !!run?.draft && i === first;
-            edit(r,"Sek.",s,"seconds","number",String(plan.seconds));
-            edit(r,"Fenster",s,"window",["",...windows]);
-            edit(r,"Vollprompt",s,"full","checkbox");
+            edit(r,"Enabled",s,"enabled","checkbox").disabled = !!run?.draft && i === first;
+            edit(r,"Sec.",s,"seconds","number",String(plan.seconds));
+            edit(r,"Window",s,"window",["",...windows]);
+            edit(r,"Full prompt",s,"full","checkbox");
             if (plan.mode === "Manual") edit(r,"Seed",s,"seed","number").style.width = "165px";
-            edit(d,"",s,"text","textarea","Segment-Prompt").addEventListener("input",title);
+            edit(d,"",s,"text","textarea","Segment prompt").addEventListener("input",title);
             const bar = el(d,"div");
             const move = (offset,copy=false) => {
                 if (!copy) items.splice(i,1);
@@ -430,13 +505,13 @@ function mount(node, panel = null) {
             };
             button(bar,"↑",()=>move(-1),!i || (!!run?.draft && i <= first+1));
             button(bar,"↓",()=>move(1),i===items.length-1 || (!!run?.draft && i === first));
-            button(bar,"Duplizieren",()=>move(1,true));
-            button(bar,"Entfernen",()=>{
-                if (s.text && !confirm("Segment entfernen?")) return;
+            button(bar,"Duplicate",()=>move(1,true));
+            button(bar,"Remove",()=>{
+                if (s.text && !confirm("Remove this segment?")) return;
                 items.splice(i,1); persist(); draw();
             },!!run?.draft && i === first);
         });
-        stats.textContent = count + " aktiv · " + total.toFixed(1) + " s geplant";
+        stats.textContent = count + " active · " + total.toFixed(1) + " s planned";
         button(fields,"+ Segment",()=>{
             expanded = new Set([items.length]); items.push({text:"",enabled:true});
             persist(); draw(); host.scrollTop = host.scrollHeight;
@@ -455,23 +530,23 @@ function mount(node, panel = null) {
             const progress = el(footer,"progress");
             progress.max = run.steps.length; progress.value = run.done.length;
         }
-        const msg = el(footer,"output",message);
+        const msg = el(footer,"output",directorMessage(message));
         if (error) msg.style.color = "#ffb998";
         const buttons = el(footer,"div");
-        button(buttons,run?.draft ? "▶ Variante rendern" : "▶ Render All",
+        button(buttons,run?.draft ? "▶ Render variant" : "▶ Render All",
             ()=>runner.start(plan,run),busy || (!!run && !run.draft)).className = "primary";
         if (remote && (!run || run.draft))
-            button(buttons,"Nur vorbereiten",()=>runner.start(plan,run,undefined,true),busy);
+            button(buttons,"Prepare only",()=>runner.start(plan,run,undefined,true),busy);
         if (remote && run && !run.draft && runner.id !== run.id)
-            button(buttons,"Serverstand laden",()=>runner.connect(run.id),busy);
+            button(buttons,"Load server state",()=>runner.connect(run.id),busy);
         else button(buttons,"Resume",()=>runner.start(plan,run),busy || !locked || run?.review || run?.draft);
         button(buttons,"Pause",async()=>{
             if (remote) await runner.control("pause");
             else runner.pause=true;
-            message="Pause nach diesem Segment"; draw();
+            message="Pause after this segment"; draw();
         },!busy || runner.submitting);
         button(buttons,"Stop",async()=>{
-            message="Stop angefordert";draw();
+            message="Stop requested";draw();
             if (remote) await runner.control("stop");
             else await runner.stop();
         },!busy || runner.submitting);
@@ -519,7 +594,7 @@ app.registerExtension({
             panel.hidden = !open;
             container.style.boxSizing = "border-box";
             container.style.paddingRight = open ? "47%" : "";
-            toggle.textContent = open ? "P9 Director ausblenden" : "P9 Director einblenden";
+            toggle.textContent = open ? "Hide P9 Director" : "Show P9 Director";
             toggle.setAttribute("aria-expanded",String(open));
         };
         toggle.onclick = () => show(panel.hidden);

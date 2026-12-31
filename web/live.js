@@ -14,7 +14,7 @@ export function livePreview(root, api) {
     let id, segment;
     function receive({detail:d}) {
         if (!id || d?.prompt_id !== id || d.mime !== "video/mp4" || !d.image) return;
-        label.textContent = "Live · Segment " + segment + " · Schritt " + d.step + " / " + d.total;
+        label.textContent = "Live · Segment " + segment + " · Step " + d.step + " / " + d.total;
         video.src = "data:video/mp4;base64," + d.image;
         panel.hidden = false;
         video.play().catch(()=>{});

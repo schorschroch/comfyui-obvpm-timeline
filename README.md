@@ -1,5 +1,7 @@
 # comfyui-obvpm-timeline
 
+This local version includes the [H3 Sequence Director](DIRECTOR.md) and its P9 server worker. Keep the standalone Director package outside ComfyUI's custom_nodes directory to avoid duplicate registration.
+
 A MiniMax H3 ComfyUI workflow and nodes that allow generating, extending, prepending, bridging and editing videos in an easy to use UI.
 
 The timeline node is like a mini video editor.
