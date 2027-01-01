@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { exportCut } from "./export.js";
 import { api } from "../../scripts/api.js";
 import { specHandover } from "./h3_handover.js";
 import { geiruPanel } from "./h3_geiru.js";
@@ -5981,10 +5982,7 @@ app.registerExtension({
                 exportBtn.textContent = "⏳ export";
                 progress.arm("preparing…");
                 try {
-                    const resp = await api.fetchApi("/obvpm/h3/export", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
+                    const d = await exportCut(api, {
                             sequence: seqWidget.value, crf: crfValue(),
                             base_folder: folderValue(),
                             preview_filename:
@@ -5992,10 +5990,7 @@ app.registerExtension({
                             export_filename_prefix: widgetValue(
                                 "export_filename_prefix", "full"),
                             ...fixOpts(),
-                        }),
                     });
-                    if (!resp.ok) throw new Error(await resp.text());
-                    const d = await resp.json();
                     tldbg("exported:", d.path);
                     exportBtn.textContent = "✓ exported";
                     exportBtn.title = "Last export: " + d.path;

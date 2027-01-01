@@ -1429,6 +1429,17 @@ def register():
                            type(exc).__name__, exc)
             return web.json_response({"error": str(exc)}, status=400)
 
+    from .export_jobs import ExportJobs
+    exports = ExportJobs()
+
+    @PromptServer.instance.routes.get("/obvpm/h3/export/{key}")
+    async def _export_status(request):
+        try:
+            return web.json_response(exports.status(request.match_info["key"]),
+                                     headers={"Cache-Control": "no-store"})
+        except KeyError:
+            return web.json_response({"missing": True}, status=404)
+
     @PromptServer.instance.routes.post("/obvpm/h3/export")
     async def _export(request):
         import asyncio
@@ -1436,14 +1447,16 @@ def register():
             data = await request.json()
             target = str(data.get("preview_filename", "")
                          or DEFAULT_PREVIEW_NAME)
-            rel, cached = await asyncio.to_thread(
-                functools.partial(
+            work = functools.partial(
                     export_cut, str(data.get("sequence", "")),
                     int(data.get("crf", 19)),
                     str(data.get("base_folder", "")), target,
                     str(data.get("export_filename_prefix", "") or "full"),
                     on_progress=_progress_sink(target),
-                    **_fix_opts(data)))
+                    **_fix_opts(data))
+            if data.get("export_job"):
+                return web.json_response(exports.start(data["export_job"], work))
+            rel, cached = await asyncio.to_thread(work)
             return web.json_response({"path": rel, "cached": cached})
         except na.EmptySequence:
             # an empty strip asks about itself on every repaint: a

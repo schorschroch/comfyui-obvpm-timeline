@@ -2,6 +2,10 @@
 
 [Open the P11 workflow](workflows/H3_obvpm_P11_TimelineDirector.json) to plan a MiniMax H3 video, render connected segments, review alternate takes and export the complete timeline. The Sequence Director and its local server worker are included in this package. Previously saved P6–P9 workflows still work with the standalone node provided here.
 
+## Long Timeline exports
+
+The Director and the manual Timeline export button submit a background export and check its status every two seconds. Refresh the browser after restarting ComfyUI to load both parts of the update. A Director checkpoint retains the export ID so Resume can reconnect after a network interruption. Stopping the wait does not cancel an active file write. Keep ComfyUI running until the file is complete. Completed job results remain available for 24 hours or until ComfyUI restarts. The video itself stays on disk.
+
 ## P11.5 integrated optimization
 
 Open [P11.5](workflows/H3_obvpm_P11_5_TimelineDirector.json) after a hard refresh. The neutral copy starts in Original for both stages and writes to H3/P11_5. Use **Generation** and **Upscale** beside the Director toggle. Each selector works with the panel hidden. Choose Custom to edit details in the panel. Manual queueing, browser runs and server snapshots share the settings.

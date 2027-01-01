@@ -1,4 +1,5 @@
 import {settings} from "./performance.js";
+import {exportCut} from "./export.js";
 import {begin, compile, jobFor, resultClip, validateGraph} from "./sequence.js";
 import {configureReview, inspectTake, acceptTake, nextSeed} from "./quality.js";
 import {prepareDelivery, checkSources, exportOptions, upscaleJob, finalClip, unfinished} from "./delivery.js";
@@ -82,8 +83,21 @@ export class Runner {
         const view = this.view;
         if (d.base && !d.basePath) {
             view.status("Gesamtexport · Originalauflösung …");
-            const result = await this.request("/obvpm/h3/export",exportOptions(run,graph.output[1221].inputs));
-            if (!result?.path) throw Error("OBVPM hat keinen Exportpfad geliefert.");
+            d.exportJob ??= uuid();
+            view.save(run);
+            let result;
+            try {
+                result = await exportCut(this.api,exportOptions(run,graph.output[1221].inputs),
+                    d.exportJob,()=>this.disposed || this.cancel);
+            } catch (error) {
+                if (error.exportFailed) {
+                    delete d.exportJob;
+                    view.save(run);
+                }
+                throw error;
+            }
+            if (!result) return;
+            delete d.exportJob;
             d.basePath = result.path;
             if (this.disposed) return;
             view.save(run);
