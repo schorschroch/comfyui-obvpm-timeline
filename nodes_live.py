@@ -338,7 +338,8 @@ _PASSES = {}
 
 
 class _LiveWrapper:
-    def __init__(self, node_id, tiny_vae, max_size):
+    def __init__(self, node_id, tiny_vae, max_size, cadence="Full"):
+        self.cadence = cadence
         self.node_id = str(node_id) if node_id is not None else None
         self.tiny_vae = tiny_vae
         self.max_size = int(max_size)
@@ -353,6 +354,9 @@ class _LiveWrapper:
         while len(_PASSES) > 64:
             _PASSES.pop(next(iter(_PASSES)))
         pass_no = _PASSES[rid]
+        if self.cadence == "Off":
+            return executor(noise, latent_image, sampler, sigmas, denoise_mask,
+                            callback, disable_pbar, seed, latent_shapes=latent_shapes)
         decoder = None
         try:
             decoder = _Decoder(self.tiny_vae, patcher.model.latent_format,
@@ -374,6 +378,13 @@ class _LiveWrapper:
         def new_callback(step, x0, x, total_steps):
             if callback is not None:
                 callback(step, x0, x, total_steps)
+            if self.cadence == "Auto":
+                from server import PromptServer
+                if not PromptServer.instance.sockets:
+                    return
+            interval = {"Balanced": 2, "Fast": 4, "Auto": 2}.get(self.cadence, 1)
+            if step + 1 < total_steps and (self.cadence == "Final" or (step + 1) % interval):
+                return
             if decoder is None:
                 return
             try:
@@ -455,13 +466,14 @@ class H3LivePreview:
                     "tooltip": "The preview's long side in pixels. Smaller "
                                "is quicker to encode and to send."}),
             },
+            "optional": {"cadence": (["Full", "Balanced", "Fast", "Final", "Off", "Auto"],)},
             "hidden": {"unique_id": "UNIQUE_ID"},
         }
 
-    def patch(self, model, tiny_vae, max_size, unique_id=None):
+    def patch(self, model, tiny_vae, max_size, unique_id=None, cadence="Full"):
         import comfy.patcher_extension
         m = model.clone()
         m.add_wrapper_with_key(
             comfy.patcher_extension.WrappersMP.OUTER_SAMPLE, WRAPPER_KEY,
-            _LiveWrapper(unique_id, tiny_vae, max_size))
+            _LiveWrapper(unique_id, tiny_vae, max_size, cadence))
         return (m,)

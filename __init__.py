@@ -23,6 +23,7 @@ from .nodes_load import H3LoadMCtx, H3LoadVideoWithMCtx
 from .nodes_render import H3JointRender
 from .nodes_result import H3ResultPreview
 from .nodes_director import H3SequenceDirector
+from .nodes_performance import H3DirectorLength, H3DirectorSelect
 from .nodes_pins import (
     H3MCtxApplyPins,
     H3MCtxPinSpec,
@@ -52,6 +53,8 @@ if getattr(PromptServer, "instance", None) is not None:
     server_jobs.register(PromptServer.instance)
 
 NODE_CLASS_MAPPINGS = {
+    "H3DirectorLength": H3DirectorLength,
+    "H3DirectorSelect": H3DirectorSelect,
     "H3SequenceDirector": H3SequenceDirector,
     "H3SaveVideoWithMCtx": H3SaveVideoWithMCtx,
     "H3TrimAndSaveVideoWithMCtx": H3TrimAndSaveVideoWithMCtx,

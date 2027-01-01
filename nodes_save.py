@@ -179,6 +179,18 @@ def encode_mp4_stream(path, blocks, frames, height, width, audio, crf,
                       metadata=metadata, colour=colour)
 
 
+def _nvenc_available(exe):
+    # Probe before consuming a non-rewindable frame stream.
+    import subprocess
+    try:
+        return subprocess.run(
+            [exe, "-v", "error", "-f", "lavfi", "-i", "color=size=256x256",
+             "-frames:v", "1", "-c:v", "h264_nvenc", "-f", "null", "-"],
+            capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def _encode_with_ffmpeg(exe, path, images, audio, crf, metadata=None,
                         frames=None, height=None, width=None,
                         colour=COLOUR_BT709):
@@ -218,8 +230,15 @@ def _encode_with_ffmpeg(exe, path, images, audio, crf, metadata=None,
         vf = colour_filter(colour)
         if vf:
             args += ["-vf", vf]
-        args += ["-c:v", "libx264", "-crf", str(int(crf)),
-                 "-pix_fmt", "yuv420p"]
+        if getattr(metadata, "nvenc", False) and _nvenc_available(exe):
+            args += ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr",
+                     "-cq", str(int(crf)), "-b:v", "0"]
+            _LOG.info("obvpm.h3: encoding with h264_nvenc")
+        else:
+            if getattr(metadata, "nvenc", False):
+                _LOG.warning("obvpm.h3: NVENC unavailable, using libx264")
+            args += ["-c:v", "libx264", "-crf", str(int(crf))]
+        args += ["-pix_fmt", "yuv420p"]
         if meta_path:
             # custom tag NAMES only survive in isobmff with this flag,
             # and ComfyUI finds a clip's workflow by tag name
@@ -380,6 +399,10 @@ def read_video_workflow(path):
     return None
 
 
+class _VideoTags(dict):
+    nvenc = False
+
+
 def _workflow_tags(blobs):
     """The graph as MP4 container tags: name -> JSON string.
 
@@ -389,9 +412,12 @@ def _workflow_tags(blobs):
     never loads.
     """
     import json
-    return {k: json.dumps(v, separators=(",", ":"), ensure_ascii=False,
+    tags = _VideoTags({k: json.dumps(v, separators=(",", ":"), ensure_ascii=False,
                           default=str)
-            for k, v in (blobs or {}).items()}
+            for k, v in (blobs or {}).items()})
+    workflow = (blobs or {}).get("workflow") or {}
+    tags.nvenc = (workflow.get("extra") or {}).get("obvpm_encoder") == "NVENC"
+    return tags
 
 
 def _strip_lineage(conditioning):

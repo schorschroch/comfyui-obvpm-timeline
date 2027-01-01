@@ -167,7 +167,7 @@ class Wrapper(unittest.TestCase):
     def tearDown(self):
         nl._send = self._send
 
-    def run_pass(self, sigma0, steps=3, t=12, end=0.0):
+    def run_pass(self, sigma0, steps=3, t=12, end=0.0, cadence="Full"):
         import comfy.latent_formats as lf
         import comfy.utils
         video = torch.randn(1, 24, t, 5, 8)
@@ -188,7 +188,7 @@ class Wrapper(unittest.TestCase):
                 return packed
 
         seen = []
-        w = nl._LiveWrapper("77", nl.LATENT2RGB, 256)
+        w = nl._LiveWrapper("77", nl.LATENT2RGB, 256, cadence)
         w(Exec(), packed, packed, None, torch.tensor([sigma0, end]), None,
           lambda *a: seen.append(a[0]), True, 0, shapes)
         return seen
@@ -208,6 +208,16 @@ class Wrapper(unittest.TestCase):
         with av.open(io.BytesIO(base64.b64decode(last["image"]))) as box:
             self.assertEqual(sum(1 for _ in box.decode(video=0)),
                              fr.pixel_frames(12))
+
+
+    def test_director_cadence_preserves_sampler_callbacks(self):
+        for cadence, allowed in [("Off", []), ("Final", [5]), ("Fast", [4, 5]),
+                                 ("Balanced", [2, 4, 5])]:
+            with self.subTest(cadence=cadence):
+                self.sent.clear()
+                self.assertEqual(self.run_pass(1.0, steps=5, cadence=cadence), list(range(5)))
+                self.assertTrue(all(item["step"] in allowed for item in self.sent))
+                self.assertEqual([item["step"] for item in self.sent[-1:]], allowed[-1:])
 
 
 if __name__ == "__main__":

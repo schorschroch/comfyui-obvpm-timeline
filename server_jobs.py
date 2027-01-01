@@ -143,8 +143,8 @@ def register(server):
         body = await request.json()
         run = body["run"]
         path = directory(request, run["id"])
-        if run.get("pending") or not run["steps"] or body["plan"]["version"] not in (9, 10):
-            raise web.HTTPBadRequest(text="Expected a new P9 or P10 run.")
+        if run.get("pending") or not run["steps"] or body["plan"]["version"] not in (9, 10, 11):
+            raise web.HTTPBadRequest(text="Expected a new P9, P10 or P11 run.")
         if path.exists():
             raise web.HTTPConflict(text="Lauf existiert bereits. Über Serverläufe verbinden.")
         job = {key: body[key] for key in ("plan", "variants", "graph", "upscale")}
