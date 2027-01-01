@@ -38,7 +38,7 @@ function preencode(output,run) {
 
 export function optimize(job,run,upscale=false) {
     prepared.add(job.output);
-    const p = run.performance;
+    const p = (upscale && run.upscalePerformance) || run.performance;
     if (!p) return job;
     if (p.profile === "Original") {
         // Imported MP4s may still carry a previous job's encoder request.
@@ -64,6 +64,13 @@ export function optimize(job,run,upscale=false) {
     const spectrum = output["1334:1329"];
     if (p.sparse.endsWith("%") && spectrum?.class_type === "SpectrumApplyMiniMaxH3")
         spectrum.inputs.offline_smoothing_replay = false;
+    if (workflow.nodes?.some(n=>n.id===1221 && n.properties?.performance_revision===5)) {
+        const memory = output["1334:1642"], sparse = output["1334:1643"];
+        if (!!memory !== p.memory || !!sparse !== p.sparse.endsWith("%") ||
+            (sparse && Number(sparse.inputs.video_budget)!==parseInt(p.sparse,10)/100))
+            throw Error("P11.5 optimization nodes do not match the selected profile. Reload the workflow.");
+        return job;
+    }
     const target = output[1517]?.inputs;
     if (!target?.model && (p.memory || p.sparse.endsWith("%"))) throw Error("Missing H3 VRAM Headroom model link.");
     function patch(id,class_type,args) {
@@ -87,7 +94,7 @@ export function manualJob(job) {
     const props = job.workflow?.nodes?.find(n=>Number(n.id) === 1221)?.properties;
     if (props?.sequence_version !== 11 || !props.director_plan) return job;
     const {plan,run} = JSON.parse(props.director_plan);
-    const key = "performance";
+    const key = timeline.inputs.upscaling && props.performance_revision===5 ? "upscalePerformance" : "performance";
     const performance = settings((!run?.draft && run?.[key]) || plan?.[key]);
     if (performance.profile === "Original" && !job.workflow.extra?.obvpm_encoder) return job;
     const copy = JSON.parse(JSON.stringify(job));

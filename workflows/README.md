@@ -1,5 +1,9 @@
 # OBVPM Timeline Workflows
 
+## P11.5 Timeline Director
+
+[H3_obvpm_P11_5_TimelineDirector.json](H3_obvpm_P11_5_TimelineDirector.json) contains separate Generation and Upscale profiles with [visible model optimization nodes](../README.md#p115-integrated-optimization).
+
 ## P11 Timeline Director
 
 [H3_obvpm_P11_TimelineDirector.json](H3_obvpm_P11_TimelineDirector.json) adds optional [performance profiles](../README.md#p11-performance-profiles) to the P10 workflow. Start with Original and save a separate project copy. The output folder defaults to H3/P11.

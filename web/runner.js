@@ -30,6 +30,7 @@ export function prepareRun(graph, plan, resume) {
     if (plan.version >= 7) configureReview(run,plan);
     if (plan.version === 11) {
         run.performance = settings(plan.performance);
+        if (plan.upscalePerformance) run.upscalePerformance = settings(plan.upscalePerformance);
     }
     prepareDelivery(plan,run);
     return run;

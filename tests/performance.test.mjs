@@ -81,3 +81,35 @@ test("manual queue uses the current shot, keeps the canvas and skips prepared Di
     props.sequence_version=10;
     assert.equal(manualJob(job),job);
 });
+
+const integrated=JSON.parse(readFileSync(new URL("../workflows/H3_obvpm_P11_5_TimelineDirector.json",import.meta.url)));
+test("P11.5 native optimizer chain is wired and bypassed on Original",()=>{
+    const s=integrated.definitions.subgraphs.find(s=>s.id===integrated.nodes.find(n=>n.id===1334).type);
+    for(const [a,b] of [[1325,1642],[1642,1643],[1643,1519]]){
+        const link=s.links.find(l=>l.origin_id===a && l.target_id===b);
+        assert.ok(s.nodes.find(n=>n.id===a).outputs[0].links.includes(link.id));
+        assert.equal(s.nodes.find(n=>n.id===b).inputs[0].link,link.id);
+        if(b!==1519) assert.equal(s.nodes.find(n=>n.id===b).mode,4);
+    }
+});
+test("P11.5 uses stage-specific native nodes once for manual and Director queueing",()=>{
+    const job=structuredClone(graph);
+    job.workflow=structuredClone(integrated);
+    const props=job.workflow.nodes.find(n=>n.id===1221).properties;
+    const split={...plan,performance:{profile:"Fast"},upscalePerformance:{profile:"Quality"}};
+    props.director_plan=JSON.stringify({plan:split});
+    job.output["1334:1642"]=entry("H3MemoryOptimization");
+    job.output["1334:1643"]=entry("H3SparseAttention",{video_budget:0.3});
+    const run=prepareRun(job,split);
+    for(const j of [jobFor(job,run,"a"),manualJob(job)]){
+        assert.equal(j.output.p11_memory,undefined);
+        assert.equal(j.output.p11_sparse,undefined);
+        assert.equal(j.workflow.extra.obvpm_encoder,"NVENC");
+    }
+    job.output[1221].inputs.upscaling=true;
+    delete job.output["1334:1643"];
+    for(const j of [manualJob(job),optimize(structuredClone(job),run,true)]){
+        assert.equal(j.workflow.extra.obvpm_encoder,"CPU");
+        assert.equal(j.output[1232].inputs.cadence,"Auto");
+    }
+});

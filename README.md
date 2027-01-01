@@ -2,6 +2,14 @@
 
 [Open the P11 workflow](workflows/H3_obvpm_P11_TimelineDirector.json) to plan a MiniMax H3 video, render connected segments, review alternate takes and export the complete timeline. The Sequence Director and its local server worker are included in this package. Previously saved P6–P9 workflows still work with the standalone node provided here.
 
+## P11.5 integrated optimization
+
+Open [P11.5](workflows/H3_obvpm_P11_5_TimelineDirector.json) after a hard refresh. The neutral copy starts in Original for both stages and writes to H3/P11_5. Use **Generation** and **Upscale** beside the Director toggle. Each selector works with the panel hidden. Choose Custom to edit details in the panel. Manual queueing, browser runs and server snapshots share the settings.
+
+- Each Engine Settings node shows its own attention, VSA and Spectrum settings. A direct edit of a profile-controlled field on an unlocked plan switches that stage to Custom and hands the field back to the workflow. Original restores the prior workflow values. The model, sampler, steps, scheduler, shifts and LoRAs remain independent.
+- VSA is the original block-sparse switch. It reads none while H3 Sparse uses a percentage. The label shows the separate H3 budget. Open **H3 Model Optimization** to inspect the active stage. Its memory and sparse nodes are bypassed when disabled. The live preview cadence follows the active stage too.
+- Server runs retain the settings captured at submission. Use a new plan or variant to change them. Older P11 files retain their shared profile. The integrated template requires H3-Optimizations installed so ComfyUI can load both nodes.
+
 ## P11 performance profiles
 
 Open the [neutral P11 template](workflows/H3_obvpm_P11_TimelineDirector.json) after restarting ComfyUI and refreshing the tab. It uses H3/P11, starts in Original and retains P10 timeline sync. Choose Performance before starting a Director run. Browser and Server use the same settings. Resume retains the saved run settings. The Performance menu beside Show/Hide Director also controls regular ComfyUI queueing, even with the Director hidden. Original follows the canvas. Other profiles apply their overrides at queue time and keep your manual text, seed, duration and pins. Custom is edited in the Director. A saved run keeps its profile until you start a new plan or variant. Manual pre-encoding uses only the current prompt for standard unpinned and masked Extend shots. Other pin layouts keep native conditioning. Manual upscaling uses the same engine overrides. Reload the browser after updating.

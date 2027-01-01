@@ -2,6 +2,7 @@ import {app} from "../../scripts/app.js";
 import {api} from "../../scripts/api.js";
 import {defaults, parseScript, windows} from "./sequence.js";
 import {adoptTimeline, clipSettings, syncProposal, timelineLines} from "./manual.js";
+import {syncCanvas} from "./performance_canvas.js";
 import {manualJob,profiles,settings as performanceSettings} from "./performance.js";
 import {Runner,prepareRun} from "./runner.js";
 import {forkRun} from "./quality.js";
@@ -123,6 +124,8 @@ function mount(node, panel = null) {
         '</style><main></main>';
     const main = root.querySelector("main");
     const live = livePreview(root,api);
+    const integrated = node.properties?.performance_revision === 5;
+    const label = () => integrated ? "11.5" : version();
     const version = () => [7,8,9,10,11].includes(node.properties?.sequence_version) ? node.properties.sequence_version : 6;
     const key = () => "obvpm.p" + version() + ".latest." + node.id +
         (panel ? "." + node.graph?.id : "");
@@ -339,6 +342,7 @@ function mount(node, panel = null) {
             (state.pending && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(state.pending))))
             throw Error("Invalid Director progress data.");
         if (state?.delivery && version() < 8) throw Error("This run requires P8 or later.");
+        if (integrated) next.upscalePerformance = performanceSettings(next.upscalePerformance);
         if (version() === 11) next.performance = performanceSettings(next.performance);
         if (version() >= 9 && next.execution !== "Browser") next.execution = "Server";
         if (version() >= 7) {
@@ -513,6 +517,15 @@ function mount(node, panel = null) {
     }
 
     const quick = panel?.parentElement?.querySelector(".p11-performance");
+    const upQuick = panel?.parentElement?.querySelector(".p115-upscale");
+    if (integrated) node.syncPerformance = () => {
+        if (syncCanvas(node,plan,run)) { persist(); draw(); }
+    };
+    if (upQuick) upQuick.onchange = () => {
+        plan.upscalePerformance = performanceSettings({...plan.upscalePerformance,profile:upQuick.value});
+        persist();
+        draw();
+    };
     if (quick) quick.onchange = () => {
         plan.performance = performanceSettings({...plan.performance,profile:quick.value});
         persist();
@@ -520,13 +533,14 @@ function mount(node, panel = null) {
     };
 
     function draw() {
+        if (integrated && syncCanvas(node,plan,run)) persist();
         const scroll = host.scrollTop;
         const runner = activeRunner();
         const remote = runner === serverRunner;
         live.follow(version() >= 9 && runner.busy ? run : null);
         main.replaceChildren();
         const p7 = version() >= 7;
-        el(main,"h2","SEQUENCE DIRECTOR   /   P" + version());
+        el(main,"h2","SEQUENCE DIRECTOR   /   P" + label());
         if (manualRequested && !runner.busy) {
             manualRequested = false;
             plan.manual = true;
@@ -536,6 +550,10 @@ function mount(node, panel = null) {
         if (quick) {
             quick.disabled = busy || (!!run && !run.draft);
             quick.value = ((!run?.draft && run?.performance) || plan.performance)?.profile ?? "Original";
+            if (upQuick) {
+                upQuick.disabled = quick.disabled;
+                upQuick.value = ((!run?.draft && run?.upscalePerformance) || plan.upscalePerformance)?.profile ?? "Original";
+            }
             quick.title = quick.disabled ? "Saved run profile. Start a new plan or variant to change it." :
                 "Shared by manual and Director renders. Edit Custom in the Director.";
         }
@@ -590,16 +608,20 @@ function mount(node, panel = null) {
         const fields = el(main,"fieldset");
         fields.disabled = busy || (!!run && !run.draft);
         const settings = el(fields,"section");
-        if (version() === 11) for (const key of ["performance"]) {
+        if (version() === 11) for (const key of integrated ? ["performance","upscalePerformance"] : ["performance"]) {
             const up = key === "upscalePerformance";
             const p = plan[key] ??= performanceSettings();
             const row = el(settings,"div");
+            if (integrated) {
+                el(row,"strong",(up ? "Upscale" : "Generation") + " · " + p.profile);
+            } else {
                 const profile = edit(row,"Performance",p,"profile",[...Object.keys(profiles),"Custom"]);
                 profile.onchange = () => {
                     plan[key] = performanceSettings(p);
                     persist();
                     draw();
                 };
+            }
             const custom = p.profile === "Custom";
             if (custom) {
                 edit(row,"Attention",p,"attention",["Workflow","comfy_kitchen","sage","pytorch"]);
@@ -764,6 +786,7 @@ function mount(node, panel = null) {
     // Timeline edits also arrive via Result Preview, undo and direct widget edits.
     const watch = version() >= 10 ? setInterval(()=>{
         if (node.graph !== app.graph) return;
+        node.syncPerformance?.();
         if (observed === signature()) return;
         observed = signature();
         replacement = undefined;
@@ -791,6 +814,11 @@ function mount(node, panel = null) {
 app.registerExtension({
     name:"obvpm.p6.director",
     setup() {
+        const serialize = app.graphToPrompt;
+        app.graphToPrompt = function(...args) {
+            app.graph?.getNodeById(1221)?.syncPerformance?.();
+            return serialize.apply(this,args);
+        };
         const queue = api.queuePrompt;
         api.queuePrompt = function(number,job,...options) {
             return queue.call(this,number,manualJob(job),...options);
@@ -811,7 +839,7 @@ app.registerExtension({
             panel.hidden = !open;
             container.style.boxSizing = "border-box";
             container.style.paddingRight = open ? "47%" : "";
-            toggle.textContent = (open ? "Hide P" : "Show P") + node.properties.sequence_version + " Director";
+            toggle.textContent = (open ? "Hide P" : "Show P") + (node.properties.performance_revision===5 ? "11.5" : node.properties.sequence_version) + " Director";
             toggle.setAttribute("aria-expanded",String(open));
         };
         toggle.onclick = () => show(panel.hidden);
@@ -822,7 +850,12 @@ app.registerExtension({
             select.className = "p11-performance";
             select.setAttribute("aria-label","Timeline performance");
             for (const name of [...Object.keys(profiles),"Custom"]) select.add(new Option(name,name));
-            bar.append(toggle,"Performance",select);
+            if (node.properties.performance_revision===5) {
+                const up = select.cloneNode(true);
+                up.className = "p115-upscale";
+                up.setAttribute("aria-label","Upscale performance");
+                bar.append(toggle,"Generation",select,"Upscale",up);
+            } else bar.append(toggle,"Performance",select);
             container.prepend(bar);
         } else container.prepend(toggle);
         container.append(panel);
