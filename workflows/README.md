@@ -1,5 +1,9 @@
 # OBVPM Timeline Workflows
 
+## P11 Timeline Director
+
+[H3_obvpm_P11_TimelineDirector.json](H3_obvpm_P11_TimelineDirector.json) adds optional [performance profiles](../README.md#p11-performance-profiles) to the P10 workflow. Start with Original and save a separate project copy. The output folder defaults to H3/P11.
+
 ## P10 Timeline Director
 
 [H3_obvpm_P10_TimelineDirector.json](H3_obvpm_P10_TimelineDirector.json) is the neutral starting point for manual and automatic generation. See the [P10 quick start](../README.md#getting-started-with-p10) for dependencies, model selection, script format and rendering. Save a separate project copy before adding your media or prompts.

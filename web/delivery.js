@@ -1,3 +1,5 @@
+import {optimize} from "./performance.js";
+
 export const modes = ["Upscale + Export","Nur Export","Aus"];
 
 export function outputURL(path) {
@@ -7,7 +9,7 @@ export function outputURL(path) {
 }
 
 export function prepareDelivery(plan, run) {
-    if (![8,9,10].includes(plan.version)) return;
+    if (![8,9,10,11].includes(plan.version)) return;
     if (!modes.includes(plan.delivery)) throw Error("Ungültige P8-Ausgabe.");
     const upscale = plan.delivery === modes[0];
     run.delivery = {
@@ -65,7 +67,7 @@ export function upscaleJob(snapshot, run, id) {
     write(1221,"pin_state",6,"{}");
     write(1221,"geiru_settings",19,JSON.stringify({...run.geiru,nonce:id}));
     write(1434,"filename_prefix",1,prefix(run) + "_Final");
-    return job;
+    return optimize(job,run,true);
 }
 
 export function finalClip(history,run) {

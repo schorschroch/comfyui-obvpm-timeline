@@ -1,6 +1,38 @@
 # comfyui-obvpm-timeline
 
-[Open the P10 workflow](workflows/H3_obvpm_P10_TimelineDirector.json) to plan a MiniMax H3 video, render connected segments, review alternate takes and export the complete timeline. The Sequence Director and its local server worker are included in this package. Previously saved P6–P9 workflows still work with the standalone node provided here.
+[Open the P11 workflow](workflows/H3_obvpm_P11_TimelineDirector.json) to plan a MiniMax H3 video, render connected segments, review alternate takes and export the complete timeline. The Sequence Director and its local server worker are included in this package. Previously saved P6–P9 workflows still work with the standalone node provided here.
+
+## P11 performance profiles
+
+Open the [neutral P11 template](workflows/H3_obvpm_P11_TimelineDirector.json) after restarting ComfyUI and refreshing the tab. It uses H3/P11, starts in Original and retains P10 timeline sync. Choose Performance before starting a Director run. Browser and Server use the same settings. Resume retains the saved run settings. The Performance menu beside Show/Hide Director also controls regular ComfyUI queueing, even with the Director hidden. Original follows the canvas. Other profiles apply their overrides at queue time and keep your manual text, seed, duration and pins. Custom is edited in the Director. A saved run keeps its profile until you start a new plan or variant. Manual pre-encoding uses only the current prompt for standard unpinned and masked Extend shots. Other pin layouts keep native conditioning. Manual upscaling uses the same engine overrides. Reload the browser after updating.
+
+| Profile | Attention | H3 memory | Sparse video budget | Spectrum | Pre-encode | Live previews | H.264 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Original | workflow | off | workflow | workflow | off | workflow | CPU |
+| Quality | comfy_kitchen | on | off | off | on | Auto | CPU |
+| Balanced | comfy_kitchen | on | 50% | off | on | Auto | NVENC |
+| Fast | comfy_kitchen | on | 30% | on | on | Fast | NVENC |
+
+Select a profile, then Custom to edit individual values. Custom also offers PyTorch, Sage and a 15% budget. Sparse percentages are attention budgets. They do not predict render time. Check fine motion, faces and sound before using an accelerated profile in production. Steps, seeds, resolution and the model stay as configured.
+
+- Memory and sparse options require H3MemoryOptimization and H3SparseAttention from H3-Optimizations. Sage needs the compatible SageAttention installation. Spectrum uses the existing SpectrumApplyMiniMaxH3 path. With a sparse percentage the Director disables Spectrum offline smoothing replay because the sparse layout is unavailable during replay. For a minimal setup choose Original or Custom with these switches off.
+- Pre-encoding puts each enabled prompt with its own H3 references and snapped duration into ComfyUI's execution cache before sampling. The first segment can take longer and long scripts use more memory. Pinning, Geiru and RefMods remain downstream. Unchanged inputs can be reused across takes and variants while cached. Changed inputs, cache eviction, switching graphs or restarting can trigger fresh encoding. Use the standard H3 prompt and Timeline connections. For very long scripts, disable pre-encoding if memory runs low.
+- Full updates each step, Balanced every second step, Fast every fourth step and Final only at the end. All four include the final step. Auto uses Balanced while a ComfyUI websocket is connected and skips preview frames otherwise. Off skips live previews. This setting does not suppress finished clips.
+- NVENC requests H.264 for saved takes and joint upscale encoding. FFmpeg probes the hardware encoder before streaming and falls back to CPU if unavailable. NVENC CQ and x264 CRF can look different at the same value. Timeline assembly keeps the existing stream-copy and transition paths.
+
+### Repeating the P11 comparison
+
+With the generation graph open in ComfyUI, save a local snapshot using the browser console.
+
+```js
+const snapshot = await app.graphToPrompt()
+const link = document.createElement("a")
+link.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot)], {type:"application/json"}))
+link.download = "graph.json"
+link.click()
+```
+
+Keep snapshots private. They contain workflow settings and references. From this package directory run `node tools/benchmark.mjs graph.json Original Balanced Fast` with ComfyUI on localhost port 8188. This submits real two-segment server runs with a fixed hiking scene and seeds 1733–1734, no retries, upscaling or final export. The script prints wall time and clip paths. Use a dedicated output folder and an idle queue. Compare repeated runs in different orders to separate cold loading and cache effects. Review both sides of the extension with audio.
 
 ## Getting started with P10
 
@@ -210,7 +242,7 @@ Restart ComfyUI and reload the browser after installation.
 
 ## Workflow files
 
-Use [P10](workflows/H3_obvpm_P10_TimelineDirector.json) for the integrated Director. The [workflow archive](workflows/README.md) lists the original R2V examples for older setups. They use the manual timeline.
+Use [P11](workflows/H3_obvpm_P11_TimelineDirector.json) for performance profiles or [P10](workflows/H3_obvpm_P10_TimelineDirector.json) for the previous integrated Director. The [workflow archive](workflows/README.md) lists the original R2V examples for older setups. They use the manual timeline.
 
 ## Other Notes
 

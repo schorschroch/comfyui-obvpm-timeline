@@ -2,6 +2,7 @@ import {app} from "../../scripts/app.js";
 import {api} from "../../scripts/api.js";
 import {defaults, parseScript, windows} from "./sequence.js";
 import {adoptTimeline, clipSettings, syncProposal, timelineLines} from "./manual.js";
+import {manualJob,profiles,settings as performanceSettings} from "./performance.js";
 import {Runner,prepareRun} from "./runner.js";
 import {forkRun} from "./quality.js";
 import {modes,outputURL,unfinished,checkSources} from "./delivery.js";
@@ -122,7 +123,7 @@ function mount(node, panel = null) {
         '</style><main></main>';
     const main = root.querySelector("main");
     const live = livePreview(root,api);
-    const version = () => [7,8,9,10].includes(node.properties?.sequence_version) ? node.properties.sequence_version : 6;
+    const version = () => [7,8,9,10,11].includes(node.properties?.sequence_version) ? node.properties.sequence_version : 6;
     const key = () => "obvpm.p" + version() + ".latest." + node.id +
         (panel ? "." + node.graph?.id : "");
     let variants = [], preview = null;
@@ -154,7 +155,7 @@ function mount(node, panel = null) {
         status(text, failed=false) { message = text; error = failed; draw(); },
         refresh() { persist(); draw(); },
         timeline(state) {
-            if (version() === 10 && signature() !== expected && signature() !== state.lines.join("\n")) {
+            if (version() >= 10 && signature() !== expected && signature() !== state.lines.join("\n")) {
                 if (activeRunner().busy && !manualRequested) {
                     manualRequested = true;
                     if (activeRunner() === localRunner) localRunner.pause = true;
@@ -173,11 +174,11 @@ function mount(node, panel = null) {
     const sequenceWidget = () => node.widgets.find(w=>w.name==="sequence");
     const lines = () => timelineLines(sequenceWidget()?.value);
     const signature = () => lines().join("\n");
-    const changed = () => version() === 10 && run && signature() !== run.lines.join("\n");
+    const changed = () => version() >= 10 && run && signature() !== run.lines.join("\n");
     let observed = signature(), expected = observed;
 
     function startRun(decision, prepare=false) {
-        if (version() === 10) {
+        if (version() >= 10) {
             if (syncing || changed()) throw Error("Timeline changed. Sync or restore it before continuing.");
             if (!run && lines().length && plan.start === "New" &&
                 !confirm("Start a new sequence and clear this timeline? To adopt its clips, cancel and use Sync from Timeline.")) return;
@@ -338,6 +339,7 @@ function mount(node, panel = null) {
             (state.pending && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(state.pending))))
             throw Error("Invalid Director progress data.");
         if (state?.delivery && version() < 8) throw Error("This run requires P8 or later.");
+        if (version() === 11) next.performance = performanceSettings(next.performance);
         if (version() >= 9 && next.execution !== "Browser") next.execution = "Server";
         if (version() >= 7) {
             Object.assign(next,{version:version(),check:next.check ?? true,retries:next.retries ?? 2,
@@ -510,6 +512,13 @@ function mount(node, panel = null) {
         else if (select.value === "Browser") el(row,"small","Keep this workflow and browser tab open.");
     }
 
+    const quick = panel?.parentElement?.querySelector(".p11-performance");
+    if (quick) quick.onchange = () => {
+        plan.performance = performanceSettings({...plan.performance,profile:quick.value});
+        persist();
+        draw();
+    };
+
     function draw() {
         const scroll = host.scrollTop;
         const runner = activeRunner();
@@ -524,8 +533,14 @@ function mount(node, panel = null) {
             persist();
         }
         const busy = runner.busy || syncing;
+        if (quick) {
+            quick.disabled = busy || (!!run && !run.draft);
+            quick.value = ((!run?.draft && run?.performance) || plan.performance)?.profile ?? "Original";
+            quick.title = quick.disabled ? "Saved run profile. Start a new plan or variant to change it." :
+                "Shared by manual and Director renders. Edit Custom in the Director.";
+        }
         const conflict = !!changed();
-        if (version() === 10) manualPanel(busy);
+        if (version() >= 10) manualPanel(busy);
         if (version() >= 9) executionMode(busy || conflict || !!run?.pending);
         const locked = !!run && (run.done.length < run.steps.length || unfinished(run));
         if (remote) {
@@ -575,6 +590,33 @@ function mount(node, panel = null) {
         const fields = el(main,"fieldset");
         fields.disabled = busy || (!!run && !run.draft);
         const settings = el(fields,"section");
+        if (version() === 11) for (const key of ["performance"]) {
+            const up = key === "upscalePerformance";
+            const p = plan[key] ??= performanceSettings();
+            const row = el(settings,"div");
+                const profile = edit(row,"Performance",p,"profile",[...Object.keys(profiles),"Custom"]);
+                profile.onchange = () => {
+                    plan[key] = performanceSettings(p);
+                    persist();
+                    draw();
+                };
+            const custom = p.profile === "Custom";
+            if (custom) {
+                edit(row,"Attention",p,"attention",["Workflow","comfy_kitchen","sage","pytorch"]);
+                edit(row,"Memory optimization",p,"memory","checkbox");
+                const more = el(settings,"div");
+                edit(more,"Sparse budget",p,"sparse",["Workflow","Off","50%","30%","15%"]);
+                edit(more,"Spectrum",p,"spectrum",["Workflow","Off","On"]);
+                if (!up) edit(more,"Pre-encode prompts",p,"cache","checkbox");
+                const media = el(settings,"div");
+                edit(media,"Live previews",p,"preview",["Auto","Full","Balanced","Fast","Final","Off"]);
+                edit(media,"H.264",p,"encoder",["CPU","NVENC"]);
+            } else {
+                el(settings,"small",p.profile === "Original" ? "Use workflow settings." :
+                    p.attention + " · Sparse " + p.sparse + " · Spectrum " + p.spectrum +
+                    (up ? " · Preview " : " · Pre-encode · Preview ") + p.preview + " · " + p.encoder);
+            }
+        }
         if (version() >= 8) {
             const output = el(settings,"div");
             edit(output,"After the last segment",plan,"delivery",modes);
@@ -697,7 +739,7 @@ function mount(node, panel = null) {
             button(buttons,"Prepare only",()=>startRun(undefined,true),busy || conflict || !!plan.manual);
         if (remote && run && !run.draft && !run.unsubmitted && runner.id !== run.id)
             button(buttons,"Load server state",()=>runner.connect(run.id),busy || conflict);
-        else button(buttons,version() === 10 ? "Resume from Timeline" : "Resume",()=>startRun(),busy || conflict || !locked || run?.review || run?.draft);
+        else button(buttons,version() >= 10 ? "Resume from Timeline" : "Resume",()=>startRun(),busy || conflict || !locked || run?.review || run?.draft);
         button(buttons,"Pause",async()=>{
             if (remote) await runner.control("pause");
             else runner.pause=true;
@@ -720,8 +762,9 @@ function mount(node, panel = null) {
         return result;
     };
     // Timeline edits also arrive via Result Preview, undo and direct widget edits.
-    const watch = version() === 10 ? setInterval(()=>{
-        if (node.graph !== app.graph || observed === signature()) return;
+    const watch = version() >= 10 ? setInterval(()=>{
+        if (node.graph !== app.graph) return;
+        if (observed === signature()) return;
         observed = signature();
         replacement = undefined;
         if (changed() && activeRunner().busy && !activeRunner().submitting && !manualRequested)
@@ -747,9 +790,15 @@ function mount(node, panel = null) {
 
 app.registerExtension({
     name:"obvpm.p6.director",
+    setup() {
+        const queue = api.queuePrompt;
+        api.queuePrompt = function(number,job,...options) {
+            return queue.call(this,number,manualJob(job),...options);
+        };
+    },
     loadedGraphNode(node) {
         if (node.type !== "H3Timeline" || Number(node.id) !== 1221 ||
-            ![9,10].includes(node.properties?.sequence_version) || !node.properties.director_plan) return;
+            ![9,10,11].includes(node.properties?.sequence_version) || !node.properties.director_plan) return;
         const container = node.widgets?.find(w => w.name === "mctx_timeline")?.element;
         if (!container || container.querySelector(".p9-director")) return;
         const panel = document.createElement("aside");
@@ -766,7 +815,16 @@ app.registerExtension({
             toggle.setAttribute("aria-expanded",String(open));
         };
         toggle.onclick = () => show(panel.hidden);
-        container.prepend(toggle);
+        if (node.properties.sequence_version === 11) {
+            const bar = document.createElement("div");
+            bar.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none";
+            const select = document.createElement("select");
+            select.className = "p11-performance";
+            select.setAttribute("aria-label","Timeline performance");
+            for (const name of [...Object.keys(profiles),"Custom"]) select.add(new Option(name,name));
+            bar.append(toggle,"Performance",select);
+            container.prepend(bar);
+        } else container.prepend(toggle);
         container.append(panel);
         show(true);
         mount(node,panel);

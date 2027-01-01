@@ -1,3 +1,5 @@
+import {optimize} from "./performance.js";
+
 export const windows = ["39", "22", "5", "56", "90", "1"];
 export const defaults = () => ({
     start: "Timeline", seconds: 7, window: "39", mode: "Increment", seed: 1733,
@@ -126,7 +128,7 @@ export function jobFor(graph, run, taskId) {
         const named = job.workflow.nodes.find(n => n.id === id).widgets_values_named;
         if (named) Object.assign(named, names);
     }
-    return job;
+    return optimize(job,run);
 }
 
 export function resultClip(history, run) {

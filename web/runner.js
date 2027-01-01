@@ -1,3 +1,4 @@
+import {settings} from "./performance.js";
 import {begin, compile, jobFor, resultClip, validateGraph} from "./sequence.js";
 import {configureReview, inspectTake, acceptTake, nextSeed} from "./quality.js";
 import {prepareDelivery, checkSources, exportOptions, upscaleJob, finalClip, unfinished} from "./delivery.js";
@@ -8,7 +9,7 @@ const uuid = () => crypto.randomUUID();
 export function prepareRun(graph, plan, resume) {
     validateGraph(graph);
     if (resume && !resume.draft) {
-        if (plan.version === 10 && resume.folder !== graph.output["761:1217"].inputs.value)
+        if (plan.version >= 10 && resume.folder !== graph.output["761:1217"].inputs.value)
             throw Error("Restore the run's project folder before continuing.");
         return resume;
     }
@@ -27,6 +28,9 @@ export function prepareRun(graph, plan, resume) {
         run.folder = graph.output["761:1217"].inputs.value;
     }
     if (plan.version >= 7) configureReview(run,plan);
+    if (plan.version === 11) {
+        run.performance = settings(plan.performance);
+    }
     prepareDelivery(plan,run);
     return run;
 }
